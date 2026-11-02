@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="zh-CN">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>vllm-lab</title>
+        <link rel="preload" href="/fonts/BricolageGrotesque.ttf" as="font" type="font/ttf" crossorigin />
+        <link rel="preload" href="/fonts/CascadiaMono.ttf" as="font" type="font/ttf" crossorigin />
+        <script>
+            // Apply a saved Light/Dark choice before first paint (Auto = follow the OS).
+            try {
+                const m = localStorage.getItem('vlab-theme');
+                if (m === 'light' || m === 'dark') document.documentElement.setAttribute('data-theme', m);
+            } catch (e) {}
+        </script>
+    </head>
+    <body>
+        <div id="root"></div>
+        <script type="module" src="/src/main.tsx"></script>
+    </body>
+</html>

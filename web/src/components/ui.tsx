@@ -1,0 +1,138 @@
+// Small building blocks: sections, cards (with an optional table view), legends,
+// segmented controls, counters, and the data-source badge.
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import type { DataMeta } from '../../shared/api.ts';
+
+export const LabMetaContext = createContext<DataMeta | null>(null);
+
+/** "your run" when this section came from build/labNN.json, otherwise "reference". */
+export function SourceBadge({ section }: { section: string }) {
+    const meta = useContext(LabMetaContext);
+    if (!meta) return null;
+    const mine = meta.measured.includes(section);
+    return (
+        <span className={`badge${mine ? ' run' : ''}`}>
+            {mine ? `你的运行 · ${meta.machine ?? ''}` : `参考运行 · ${meta.referenceMachine ?? ''}`}
+        </span>
+    );
+}
+
+export function Section(props: { id: string; step: string; title: string; source?: string; lead?: ReactNode; children: ReactNode }) {
+    return (
+        <section id={props.id}>
+            <div className="sec-head">
+                <span className="step">{props.step}</span>
+                <h2>{props.title}</h2>
+                {props.source && <SourceBadge section={props.source} />}
+            </div>
+            {props.lead && <p className="lead">{props.lead}</p>}
+            {props.children}
+        </section>
+    );
+}
+
+export interface TableData {
+    headers: string[];
+    rows: (string | number)[][];
+}
+
+export function Card(props: { title?: ReactNode; tools?: ReactNode; table?: TableData; children?: ReactNode }) {
+    const [showTable, setShowTable] = useState(false);
+    const { title, tools, table, children } = props;
+    return (
+        <div className="card">
+            {(title || tools || table) && (
+                <div className="card-head">
+                    {typeof title === 'string' ? <h3>{title}</h3> : (title ?? <span />)}
+                    <div className="card-tools">
+                        {tools}
+                        {table && (
+                            <button className="ghost small" type="button" onClick={() => setShowTable((s) => !s)}>
+                                {showTable ? '收起表格' : '查看表格'}
+                            </button>
+                        )}
+                    </div>
+                </div>
+            )}
+            {children}
+            {table && showTable && (
+                <div className="tablewrap">
+                    <table>
+                        <thead>
+                            <tr>
+                                {table.headers.map((h) => (
+                                    <th key={h}>{h}</th>
+                                ))}
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {table.rows.map((r, i) => (
+                                <tr key={i}>
+                                    {r.map((c, j) => (
+                                        <td key={j}>{c}</td>
+                                    ))}
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+                </div>
+            )}
+        </div>
+    );
+}
+
+export function Legend({ items }: { items: { label: string; color: string; line?: boolean }[] }) {
+    return (
+        <div className="legend">
+            {items.map((it) => (
+                <span key={it.label}>
+                    <i className={it.line ? 'line' : undefined} style={{ background: `var(${it.color})` }} />
+                    {it.label}
+                </span>
+            ))}
+        </div>
+    );
+}
+
+export interface SegOption<T extends string> {
+    id: T;
+    label: string;
+    color?: string;
+}
+export function Segmented<T extends string>(props: { options: SegOption<T>[]; value: T; onChange: (v: T) => void; label: string }) {
+    return (
+        <div className="seg" role="group" aria-label={props.label}>
+            {props.options.map((o) => (
+                <button key={o.id} type="button" aria-pressed={o.id === props.value} onClick={() => props.onChange(o.id)}>
+                    {o.color && <span className="sw" style={{ background: `var(${o.color})` }} />}
+                    {o.label}
+                </button>
+            ))}
+        </div>
+    );
+}
+
+/** A labelled number that briefly highlights whenever its value changes. */
+export function Counter({ label, value, note }: { label: string; value: ReactNode; note?: ReactNode }) {
+    const [pulse, setPulse] = useState(false);
+    const first = useRef(true);
+    useEffect(() => {
+        if (first.current) {
+            first.current = false;
+            return;
+        }
+        setPulse(true);
+        const id = setTimeout(() => setPulse(false), 260);
+        return () => clearTimeout(id);
+    }, [value]);
+    return (
+        <div className={`counter${pulse ? ' pulse' : ''}`}>
+            <div className="label">{label}</div>
+            <div className="val">{value}</div>
+            {note}
+        </div>
+    );
+}
+
+export const Why = ({ children }: { children: ReactNode }) => <div className="why">{children}</div>;
+export const Takeaway = ({ children }: { children: ReactNode }) => <div className="takeaway">{children}</div>;

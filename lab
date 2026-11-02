@@ -1,0 +1,105 @@
+#!/usr/bin/env bash
+# One entry point for every lab.
+#
+#   ./lab env                   check the toolchain (vLLM checkout + .venv, cached HF configs, node/npm)
+#   ./lab list                  list available labs
+#   ./lab 03 [args...]          run the lab 03 probe against the vLLM checkout one level up;
+#                               its trace is saved to build/lab03.json and shown by the page
+#   ./lab serve [PORT]          interactive pages on http://127.0.0.1:PORT/ (default 8766)
+#   ./lab reference 03          refresh lab 03's committed reference trace (labs/lab03_*/reference.json)
+#   ./lab fmt [--check]         format the web code (Prettier) and the Python (ruff)
+#
+# VLLM_SRC=/path/to/vllm points every probe at another checkout (e.g. a PR worktree);
+# the Python interpreter is always $VLLM_ROOT/.venv/bin/python (override with VLAB_PYTHON).
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$0")" && pwd)"
+BUILD="$ROOT/build"
+VLLM_ROOT="$(cd "${VLLM_SRC:-$ROOT/..}" && pwd)"
+PY="${VLAB_PYTHON:-$ROOT/../.venv/bin/python}"
+
+usage() { sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'; }
+
+lab_dir() {
+    ls -d "$ROOT"/labs/lab"$1"_* 2>/dev/null | head -1 || true # a missing lab must not trip set -e
+}
+
+run_probe() {
+    local id="$1" out="$2"
+    shift 2
+    local dir
+    dir="$(lab_dir "$id")"
+    [[ -n "$dir" ]] || {
+        echo "No lab $id. Try: ./lab list" >&2
+        exit 1
+    }
+    [[ -f "$dir/probe.py" ]] || {
+        echo "Lab $id has no probe yet." >&2
+        exit 1
+    }
+    [[ -x "$PY" ]] || {
+        echo "No Python at $PY: create the vLLM venv first (see ../AGENTS.md), or set VLAB_PYTHON." >&2
+        exit 1
+    }
+    mkdir -p "$BUILD"
+    VLLM_SRC="$VLLM_ROOT" "$PY" "$dir/probe.py" --json "$out" "$@" 2> >(grep -v -E 'vllm\._C|Triton not available|Casting torch|safetensors|block_size is multiples' >&2)
+}
+
+case "${1:-}" in
+    env)
+        echo "vLLM checkout"
+        printf '  %-8s %s\n' root "$VLLM_ROOT"
+        printf '  %-8s %s\n' commit "$(git -C "$VLLM_ROOT" log -1 --format='%h %cs %s' 2>/dev/null | cut -c1-90)"
+        printf '  %-8s %s\n' python "$([[ -x "$PY" ]] && "$PY" --version || echo "MISSING: $PY")"
+        [[ -x "$PY" ]] && VLLM_SRC="$VLLM_ROOT" "$PY" "$ROOT/scripts/check_env.py" 2> >(grep -v -E 'vllm\._C|Triton not available|Casting torch|safetensors|block_size is multiples' >&2)
+        echo "Web toolchain (./lab serve)"
+        printf '  %-8s %s\n' node "$(command -v node >/dev/null && node --version || echo 'MISSING -> https://nodejs.org (>= 20)')"
+        printf '  %-8s %s\n' npm "$(command -v npm >/dev/null && npm --version || echo MISSING)"
+        ;;
+    list)
+        for d in "$ROOT"/labs/lab*/; do
+            printf '  %s  %s\n' "$(basename "$d" | cut -c4-5)" "$(head -1 "$d/README.md" | sed 's/^# //')"
+        done
+        ;;
+    [0-9][0-9])
+        id="$1"
+        shift
+        run_probe "$id" "$BUILD/lab$id.json" "$@"
+        ;;
+    reference)
+        id="${2:-}"
+        dir="$(lab_dir "$id")"
+        [[ -n "$id" && -n "$dir" ]] || {
+            echo "usage: ./lab reference NN" >&2
+            exit 1
+        }
+        run_probe "$id" "$dir/reference.json" >/dev/null
+        echo "Wrote ${dir#"$ROOT"/}/reference.json from vLLM $(git -C "$VLLM_ROOT" log -1 --format='%h %cs')"
+        ;;
+    fmt)
+        check=false
+        [[ "${2:-}" == "--check" ]] && check=true
+        cd "$ROOT"
+        [[ -d web/node_modules ]] || (cd web && npm install)
+        RUFF="uvx --quiet ruff@0.16.10"
+        py="$(git ls-files --cached --others --exclude-standard -- '*.py')"
+        if $check; then
+            npm --prefix web run --silent format:check
+            $RUFF format --check --line-length 150 $py
+        else
+            npm --prefix web run --silent format
+            $RUFF format --line-length 150 $py
+        fi
+        ;;
+    serve)
+        shift
+        command -v npm >/dev/null || {
+            echo "./lab serve needs Node.js >= 20 (https://nodejs.org)" >&2
+            exit 1
+        }
+        cd "$ROOT/web"
+        [[ -d node_modules ]] || npm install
+        exec npx tsx server/index.ts "$@"
+        ;;
+    *) usage ;;
+esac
