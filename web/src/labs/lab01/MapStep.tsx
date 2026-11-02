@@ -161,9 +161,10 @@ const CAPTIONS: Record<string, string> = {
     stream: 'Pushed to the client (the first chunk = TTFT)',
 };
 
-// Layout and arrow style follow the arch-diagram skill: palette color per process layer, orthogonal
-// rounded connectors, 2px strokes in the source node's color, block arrowheads (<marker>), a label on
-// every arrow that is not obvious, >= 40px gaps, and colors that adapt to the light/dark theme.
+// Drawn to the diagram-generator skill (~/.claude/skills/diagram-generator): horizontal and vertical
+// segments with square 90-degree turns, small open arrowheads, every arrow anchored to node borders,
+// labels kept clear of shapes and connectors, Bricolage Grotesque for text and Cascadia Mono for code,
+// hover/focus emphasizes a node's connections, and palette colors per process layer for both themes.
 const GUT = 96, // gutter between lanes: wide enough for the arrow labels
     INSET = 22, // node offset inside its lane; the loop arrow runs in this margin
     NW = LANE_W - INSET - 12,
@@ -171,6 +172,9 @@ const GUT = 96, // gutter between lanes: wide enough for the arrow labels
     ROW = 86,
     TOP = 56;
 const pos = (n: Node) => ({ x: LANES[n.lane].x + INSET, y: TOP + n.row * ROW });
+// Titles and subtitles that name code (classes, functions, endpoints) use the monospace font.
+const CODE_TITLE = new Set(['input', 'sched', 'kv', 'runner', 'sample', 'update', 'detok']);
+const CODE_SUB = new Set(['http', 'queue']);
 const byId = Object.fromEntries(NODES.map((n) => [n.id, n]));
 
 type Pal = 'blue' | 'violet' | 'green' | 'teal';
@@ -181,6 +185,7 @@ interface Edge {
     from: string;
     to: string;
     label?: string;
+    code?: boolean; // the label is an identifier
 }
 // Real data flow (not just the animation order): the scheduler asks the KV manager for blocks and
 // sends its SchedulerOutput straight to the GPU worker.
@@ -189,8 +194,8 @@ const EDGES: Edge[] = [
     { from: 'render', to: 'input', label: 'token ids' },
     { from: 'input', to: 'queue', label: 'ZMQ' },
     { from: 'queue', to: 'sched' },
-    { from: 'sched', to: 'kv', label: 'allocate_slots()' },
-    { from: 'sched', to: 'runner', label: 'SchedulerOutput' },
+    { from: 'sched', to: 'kv', label: 'allocate_slots()', code: true },
+    { from: 'sched', to: 'runner', label: 'SchedulerOutput', code: true },
     { from: 'runner', to: 'forward', label: 'input batch' },
     { from: 'forward', to: 'sample', label: 'logits' },
     { from: 'sample', to: 'update', label: 'token ids' },
@@ -198,14 +203,9 @@ const EDGES: Edge[] = [
     { from: 'detok', to: 'stream', label: 'text' },
 ];
 
-/** Horizontal → vertical (at xm) → horizontal, with rounded corners (orthogonalEdgeStyle, rounded=1). */
-function elbow(x1: number, y1: number, x2: number, y2: number, xm: number, r = 8): string {
-    if (Math.abs(y2 - y1) < 1) return `M${x1},${y1} H${x2}`;
-    const sx1 = Math.sign(xm - x1),
-        sx2 = Math.sign(x2 - xm),
-        sy = Math.sign(y2 - y1);
-    const k = Math.min(r, Math.abs(y2 - y1) / 2, Math.abs(xm - x1), Math.abs(x2 - xm));
-    return `M${x1},${y1} H${xm - sx1 * k} Q${xm},${y1} ${xm},${y1 + sy * k} V${y2 - sy * k} Q${xm},${y2} ${xm + sx2 * k},${y2} H${x2}`;
+/** Horizontal → vertical (at xm) → horizontal, with square 90-degree turns. */
+function elbow(x1: number, y1: number, x2: number, y2: number, xm: number): string {
+    return Math.abs(y2 - y1) < 1 ? `M${x1},${y1} H${x2}` : `M${x1},${y1} H${xm} V${y2} H${x2}`;
 }
 
 /** The path of an edge, plus where its label sits. */
@@ -226,7 +226,8 @@ function route(e: Edge): { d: string; lx: number; ly: number; anchor: 'start' | 
     const left = Math.min(a.lane, b.lane);
     const xm = LANES[left].x + LANE_W + GUT / 2;
     const d = elbow(x1, y1, x2, y2, xm);
-    return Math.abs(y2 - y1) < 1 ? { d, lx: xm, ly: y1 - 7, anchor: 'middle' } : { d, lx: xm, ly: (y1 + y2) / 2 + 4, anchor: 'middle' };
+    // Straight runs: label above the line. Elbows: label beside the vertical segment, never on it.
+    return Math.abs(y2 - y1) < 1 ? { d, lx: xm, ly: y1 - 8, anchor: 'middle' } : { d, lx: xm + 7, ly: (y1 + y2) / 2 + 4, anchor: 'start' };
 }
 
 function loopRoute(): string {
@@ -234,9 +235,8 @@ function loopRoute(): string {
         s = pos(byId.sched);
     const xl = u.x - 11,
         y1 = u.y + 12,
-        y2 = s.y + NH - 12,
-        r = 7;
-    return `M${u.x},${y1} H${xl + r} Q${xl},${y1} ${xl},${y1 - r} V${y2 + r} Q${xl},${y2} ${xl + r},${y2} H${s.x}`;
+        y2 = s.y + NH - 12;
+    return `M${u.x},${y1} H${xl} V${y2} H${s.x}`;
 }
 
 export function MapStep() {
@@ -261,8 +261,11 @@ export function MapStep() {
             b = pos(byId[PATH[Math.min(k + 1, PATH.length - 1)]]);
         dot = { x: a.x + NW / 2 + (b.x - a.x) * f, y: a.y + NH / 2 + (b.y - a.y) * f };
     }
+    const [hot, setHot] = useState<string | null>(null); // hovered or focused node
     const active = playing ? PATH[k] : sel;
-    const node = byId[active];
+    const node = byId[hot ?? active];
+    const emph = hot ?? (playing ? PATH[k] : null);
+    const edgeState = (from: string, to: string) => (emph === null ? '' : from === emph || to === emph ? ' hot' : ' dim');
     const uid = useId().replace(/:/g, '');
     const marker = (c: Pal) => `url(#${uid}-ah-${c})`;
     const W = LANES[2].x + LANE_W + 8,
@@ -276,8 +279,8 @@ export function MapStep() {
                 <>
                     Online serving in vLLM has at least three roles: the <b>API server process</b> (takes requests, makes tokens, turns tokens back
                     into text), the <b>EngineCore process</b> (a busy loop that schedules and keeps the books), and the <b>GPU worker</b> (actually
-                    runs the model). They pass messages over ZMQ. Press Play to watch one request make the whole trip, or click any box to see what it
-                    does.
+                    runs the model). They pass messages over ZMQ. Press Play to watch one request make the whole trip, or hover, focus or click any
+                    box to see what it does and which arrows connect it.
                 </>
             }
         >
@@ -296,14 +299,14 @@ export function MapStep() {
                                 key={c}
                                 id={`${uid}-ah-${c}`}
                                 viewBox="0 0 10 10"
-                                refX="10"
+                                refX="9"
                                 refY="5"
-                                markerWidth="10"
-                                markerHeight="10"
+                                markerWidth="9"
+                                markerHeight="9"
                                 markerUnits="userSpaceOnUse"
                                 orient="auto-start-reverse"
                             >
-                                <path d="M0,0 L10,5 L0,10 z" className={`ah pal-${c}`} />
+                                <path d="M2,1.5 L9,5 L2,8.5" className={`ah pal-${c}`} />
                             </marker>
                         ))}
                     </defs>
@@ -322,17 +325,17 @@ export function MapStep() {
                         const r = route(e);
                         const c = palOf(byId[e.from]);
                         return (
-                            <g key={`${e.from}-${e.to}`} className={`edge pal-${c}`}>
+                            <g key={`${e.from}-${e.to}`} className={`edge pal-${c}${edgeState(e.from, e.to)}`}>
                                 <path d={r.d} markerEnd={marker(c)} />
                                 {e.label && (
-                                    <text x={r.lx} y={r.ly} textAnchor={r.anchor} className="elabel">
+                                    <text x={r.lx} y={r.ly} textAnchor={r.anchor} className={`elabel${e.code ? ' mono' : ''}`}>
                                         {e.label}
                                     </text>
                                 )}
                             </g>
                         );
                     })}
-                    <g className="edge loop pal-violet">
+                    <g className={`edge loop pal-violet${edgeState('update', 'sched')}`}>
                         <path d={loopRoute()} markerEnd={marker('violet')} />
                         <text x={pos(byId.update).x + 2} y={pos(byId.update).y - 14} className="elabel">
                             next step
@@ -346,15 +349,26 @@ export function MapStep() {
                                 key={n.id}
                                 className={`node pal-${palOf(n)}${on ? ' on' : ''}`}
                                 onClick={() => (setSel(n.id), setT(-1))}
+                                onKeyDown={(ev) => {
+                                    if (ev.key === 'Enter' || ev.key === ' ') {
+                                        ev.preventDefault();
+                                        setSel(n.id);
+                                        setT(-1);
+                                    }
+                                }}
+                                onPointerEnter={() => setHot(n.id)}
+                                onPointerLeave={() => setHot(null)}
+                                onFocus={() => setHot(n.id)}
+                                onBlur={() => setHot(null)}
                                 tabIndex={0}
                                 role="button"
-                                aria-label={n.title}
+                                aria-label={`${n.title}: ${n.sub}`}
                             >
                                 <rect x={p.x} y={p.y} width={NW} height={NH} rx={10} />
-                                <text x={p.x + 12} y={p.y + 20} className="ntitle">
+                                <text x={p.x + 12} y={p.y + 20} className={`ntitle${CODE_TITLE.has(n.id) ? ' mono' : ''}`}>
                                     {n.title}
                                 </text>
-                                <text x={p.x + 12} y={p.y + 37} className="tiny nsub">
+                                <text x={p.x + 12} y={p.y + 37} className={`tiny nsub${CODE_SUB.has(n.id) ? ' mono' : ''}`}>
                                     {n.sub}
                                 </text>
                             </g>
@@ -363,8 +377,8 @@ export function MapStep() {
                     {dot && <circle cx={dot.x} cy={dot.y} r={8} className="token-dot" />}
                 </svg>
                 {playing && <p className="caption pop">{CAPTIONS[PATH[k]]}</p>}
-                <div className="detail pop" key={active}>
-                    <h3>{node.title}</h3>
+                <div className="detail pop" key={node.id}>
+                    <h3 className={CODE_TITLE.has(node.id) ? 'mono' : undefined}>{node.title}</h3>
                     <p>{node.what}</p>
                     <p className="sub">
                         <b>Think of it as: </b>

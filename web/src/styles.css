@@ -1044,9 +1044,10 @@ svg .token-dot {
     color: var(--ink-2);
 }
 
-/* ---- architecture map (arch-diagram skill): shared 8-color palette, identical in both themes.
-   Light: pastel fill + stroke-color border. Dark: stroke color at low alpha as fill + pastel border.
-   Arrows: 2px, orthogonal, block arrowhead, in the stroke color of the source node. */
+/* ---- architecture map (diagram-generator skill): square orthogonal connectors, small OPEN arrowheads,
+   labels clear of shapes and lines, hover/focus emphasizes a node's connections. Palette colors are the
+   same in both themes. Light: pastel fill + stroke-color border and arrows. Dark: stroke color at low
+   alpha as fill + pastel border and arrows. */
 :root {
     --pal-blue-fill: #a5d8ff;
     --pal-blue-stroke: #1971c2;
@@ -1119,7 +1120,26 @@ svg.map .edge.loop path {
     stroke-dasharray: 5 4;
 }
 svg.map .ah {
-    fill: var(--ps);
+    fill: none;
+    stroke: var(--ps);
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+svg.map .edge {
+    transition: opacity 0.15s;
+}
+svg.map .edge.dim {
+    opacity: 0.15;
+}
+svg.map .edge.hot path {
+    stroke-width: 2.8;
+}
+svg.map .ntitle.mono {
+    font-size: 12.5px;
+}
+svg.map .elabel.mono {
+    font-size: 10px;
 }
 svg.map .elabel {
     font-size: 10.5px;
@@ -1145,7 +1165,7 @@ svg.map .token-dot {
         stroke: var(--pf);
     }
     :root:not([data-theme='light']) svg.map .ah {
-        fill: var(--pf);
+        stroke: var(--pf);
     }
     :root:not([data-theme='light']) svg.map .elabel {
         fill: var(--pf);
@@ -1162,7 +1182,7 @@ svg.map .token-dot {
     stroke: var(--pf);
 }
 :root[data-theme='dark'] svg.map .ah {
-    fill: var(--pf);
+    stroke: var(--pf);
 }
 :root[data-theme='dark'] svg.map .elabel {
     fill: var(--pf);
