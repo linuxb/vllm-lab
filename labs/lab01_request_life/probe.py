@@ -22,8 +22,28 @@ CONTINUATION = " Paris. It is famous for the Eiffel Tower, the Louvre and its ca
 EXTRA = ["你好，世界", "tokenization", "vLLM"]
 
 
+def _byte_decoder() -> dict[str, int]:
+    """GPT-2 byte-level BPE stores every byte as a printable character; invert that table."""
+    bs = [*range(ord("!"), ord("~") + 1), *range(ord("¡"), ord("¬") + 1), *range(ord("®"), ord("ÿ") + 1)]
+    cs = bs[:]
+    n = 0
+    for b in range(256):
+        if b not in bs:
+            bs.append(b)
+            cs.append(256 + n)
+            n += 1
+    return {chr(c): b for b, c in zip(bs, cs)}
+
+
+BYTES = _byte_decoder()
+
+
 def pieces(tok, ids: list[int]) -> list[dict]:
-    return [{"id": i, "piece": p, "text": tok.decode([i])} for i, p in zip(ids, tok.convert_ids_to_tokens(ids))]
+    out = []
+    for i, p in zip(ids, tok.convert_ids_to_tokens(ids)):
+        raw = [BYTES[ch] for ch in p] if all(ch in BYTES for ch in p) else list(p.encode())
+        out.append({"id": i, "piece": p, "text": tok.decode([i]), "bytes": raw})
+    return out
 
 
 def main() -> None:

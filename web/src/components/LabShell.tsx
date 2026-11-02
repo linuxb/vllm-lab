@@ -21,7 +21,7 @@ export function LabShell({ id, title, lead, nav, res, chips = [], onReload, chil
     useEffect(() => {
         document.title = title.replace(' · ', ' ');
     }, [title]);
-    const source = meta.measured.length ? `数据：你的运行，${meta.measuredAt ?? ''}` : `数据：参考运行（${meta.referenceMachine ?? ''}）`;
+    const source = meta.measured.length ? `Data: your run, ${meta.measuredAt ?? ''}` : `Data: reference run (${meta.referenceMachine ?? ''})`;
     return (
         <LabMetaContext.Provider value={meta}>
             <TopBar nav={nav} />
@@ -43,8 +43,8 @@ export function LabShell({ id, title, lead, nav, res, chips = [], onReload, chil
                 {children}
                 <footer>
                     <p>
-                        数据来源：<code>labs/lab{id}_*/probe.py</code>（驱动真实 vLLM 代码，不加载权重、不需要 GPU）· 页面：
-                        <code>web/src/labs/lab{id}/</code> · 由 <code>./lab serve</code> 提供。
+                        Data: <code>labs/lab{id}_*/probe.py</code> (drives real vLLM code; no weights, no GPU) · page:{' '}
+                        <code>web/src/labs/lab{id}/</code> · served by <code>./lab serve</code>.
                     </p>
                 </footer>
             </main>
@@ -58,7 +58,7 @@ export function LabLoading({ id, error }: { id: string; error: string | null }) 
         <>
             <TopBar />
             <main>
-                <p className="muted">{error ? `读取 lab ${id} 数据失败：${error}` : '加载中…'}</p>
+                <p className="muted">{error ? `Could not load the data of lab ${id}: ${error}` : 'Loading…'}</p>
             </main>
         </>
     );

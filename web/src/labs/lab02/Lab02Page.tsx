@@ -7,9 +7,9 @@ import { LedgerStep, type LedgerState } from './LedgerStep.tsx';
 import type { Lab02Data } from './types.ts';
 
 const NAV = [
-    { href: '#idea', label: '显存账本' },
-    { href: '#kv', label: '1 每个 token 多重' },
-    { href: '#floor', label: '2 从显存到速度' },
+    { href: '#idea', label: 'Memory ledger' },
+    { href: '#kv', label: '1 Bytes per token' },
+    { href: '#floor', label: '2 Memory to speed' },
 ];
 
 export default function Lab02Page() {
@@ -29,16 +29,17 @@ export default function Lab02Page() {
     return (
         <LabShell
             id="02"
-            title="Lab02 · HBM 账本"
+            title="Lab02 · The HBM ledger"
             lead={
                 <>
-                    GPU 显存（HBM）里装着两样东西：模型权重和 KV cache。前者决定模型能不能跑起来，后者决定能同时跑多少个请求、每个能多长。这一页用
-                    vLLM 自己的类来算账，再看显存带宽怎样给 decode 速度设上限。
+                    GPU memory (HBM) holds two big things: the model weights and the KV cache. The weights decide whether the model can run at all;
+                    the KV cache decides how many requests can run at once and how long each one can be. This page does the math with vLLM's own
+                    classes, then shows how memory bandwidth caps the speed of decode.
                 </>
             }
             nav={NAV}
             res={res}
-            chips={[`${d.models.length} 个模型`, `block_size = ${d.blockSize}`]}
+            chips={[`${d.models.length} models`, `block_size = ${d.blockSize}`]}
             onReload={reload}
         >
             <LedgerStep data={d} s={s} set={set} />

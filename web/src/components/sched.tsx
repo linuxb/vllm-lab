@@ -28,7 +28,7 @@ export function TraceGantt({ trace, states, sel, onSelect }: { trace: Trace; sta
     const cw = (W - LW - RW) / n;
     const H = top + trace.requests.length * rowH + 6;
     return (
-        <svg className="chart" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="每个请求在每一步被调度了什么">
+        <svg className="chart" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="What each request was scheduled to do in every step">
             <defs>
                 <Hatch id={hatch} />
             </defs>
@@ -82,8 +82,8 @@ export function TraceGantt({ trace, states, sel, onSelect }: { trace: Trace; sta
                                                 title: `${r.id} · step ${i}`,
                                                 rows: [
                                                     { value: `${s.row!.tokens} tokens`, label: k.name, color: k.color },
-                                                    ...(s.row!.hit ? [{ value: `${s.row!.hit} tokens`, label: 'prefix cache 命中' }] : []),
-                                                    { value: s.row!.done ? '采样 1 个 token' : '还没读完，不采样', label: '' },
+                                                    ...(s.row!.hit ? [{ value: `${s.row!.hit} tokens`, label: 'prefix cache hit' }] : []),
+                                                    { value: s.row!.done ? 'samples 1 token' : 'prompt not finished, no sampling', label: '' },
                                                 ],
                                             }))}
                                         />
@@ -113,14 +113,18 @@ export function TraceGantt({ trace, states, sel, onSelect }: { trace: Trace; sta
                                         fill={s.phase === 'preempted' ? 'color-mix(in srgb, var(--bad) 30%, transparent)' : `url(#${hatch})`}
                                         {...target(() => ({
                                             title: `${r.id} · step ${i}`,
-                                            rows: [{ value: s.phase === 'preempted' ? '被抢占，排队等重算' : '在 waiting 里排队' }],
+                                            rows: [{ value: s.phase === 'preempted' ? 'preempted, waiting to be recomputed' : 'queued in waiting' }],
                                         }))}
                                     />
                                 );
                             return null;
                         })}
                         <text x={W - RW + 8} y={y + 16} className="value2">
-                            {sum.firstToken === null ? '—' : `${sum.firstToken - sum.arrive + 1} 步`}
+                            {sum.firstToken === null
+                                ? '—'
+                                : sum.firstToken - sum.arrive === 0
+                                  ? '1 step'
+                                  : `${sum.firstToken - sum.arrive + 1} steps`}
                         </text>
                     </g>
                 );
@@ -138,7 +142,7 @@ export function BudgetBar({ trace, step }: { trace: Trace; step: TraceStep }) {
     const scale = (W - 2) / Math.max(budget, step.used);
     let x = 1;
     return (
-        <svg className="chart" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`本步 token 预算 ${budget}，用了 ${step.used}`}>
+        <svg className="chart" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Token budget ${budget}, ${step.used} used in this step`}>
             <defs>
                 <Hatch id={hatch} />
             </defs>
@@ -179,7 +183,7 @@ export function BudgetBar({ trace, step }: { trace: Trace; step: TraceStep }) {
     );
 }
 
-const PHASE = { future: '未到达', waiting: 'waiting', running: 'running', preempted: '被抢占', finished: '已完成' } as const;
+const PHASE = { future: 'not here yet', waiting: 'waiting', running: 'running', preempted: 'preempted', finished: 'finished' } as const;
 
 export function TokenBars({ trace, states }: { trace: Trace; states: ReqState[] }) {
     const target = useTipTarget();
@@ -191,7 +195,7 @@ export function TokenBars({ trace, states }: { trace: Trace; states: ReqState[] 
         rowH = 24;
     const sc = (W - LW - 10) / maxTotal;
     return (
-        <svg className="chart" viewBox={`0 0 ${W} ${Math.max(shown.length, 1) * rowH + 4}`} role="img" aria-label="每个请求的 token 进度">
+        <svg className="chart" viewBox={`0 0 ${W} ${Math.max(shown.length, 1) * rowH + 4}`} role="img" aria-label="Token progress of each request">
             <defs>
                 <Hatch id={hatch} color="rgba(255,255,255,0.55)" />
             </defs>
@@ -225,10 +229,10 @@ export function TokenBars({ trace, states }: { trace: Trace; states: ReqState[] 
                                 title: `${s.id} · ${PHASE[s.phase]}`,
                                 rows: [
                                     { value: `${s.computed} / ${s.prompt + s.outputs}`, label: 'num_computed_tokens / num_tokens' },
-                                    { value: `${s.prompt}`, label: 'prompt tokens（虚线左边）' },
-                                    { value: `${s.outputs} / ${s.maxTokens}`, label: '已生成 / max_tokens' },
-                                    ...(thisStep ? [{ value: `${thisStep}`, label: '本步调度', color: reqColor(trace, s.id) }] : []),
-                                    ...(hit ? [{ value: `${hit}`, label: 'prefix cache 命中（斜线）' }] : []),
+                                    { value: `${s.prompt}`, label: 'prompt tokens (left of the dashed line)' },
+                                    { value: `${s.outputs} / ${s.maxTokens}`, label: 'generated / max_tokens' },
+                                    ...(thisStep ? [{ value: `${thisStep}`, label: 'scheduled in this step', color: reqColor(trace, s.id) }] : []),
+                                    ...(hit ? [{ value: `${hit}`, label: 'prefix cache hit (striped)' }] : []),
                                 ],
                             }))}
                         />
@@ -259,7 +263,7 @@ export function BlockPool({ trace, stepIndex, which = 'pool' }: { trace: Trace; 
             viewBox={`0 0 ${Math.max(W, 400)} ${rows * (size + gap) + 4}`}
             style={{ maxWidth: Math.max(W, 400) }}
             role="img"
-            aria-label="KV block 池"
+            aria-label="KV block pool"
         >
             <defs>
                 <Hatch id={hatch} />
@@ -279,17 +283,25 @@ export function BlockPool({ trace, stepIndex, which = 'pool' }: { trace: Trace; 
                     <g
                         key={b}
                         {...target(() => ({
-                            title: `block ${b}${isNull ? '（null block）' : ''}`,
+                            title: `block ${b}${isNull ? ' (null block)' : ''}`,
                             rows: isNull
-                                ? [{ value: '占位块，永不分配' }]
+                                ? [{ value: 'placeholder, never handed out' }]
                                 : [
                                       {
                                           value: `ref_cnt = ${ref}`,
-                                          label: ref > 1 ? `被 ${holders.join('、')} 共享` : holders.length ? `属于 ${holders[0]}` : '',
+                                          label: ref > 1 ? `shared by ${holders.join(', ')}` : holders.length ? `owned by ${holders[0]}` : '',
                                       },
-                                      { value: snap.hashed[b] ? '有 block hash' : '无 hash', label: snap.hashed[b] ? '可被 prefix cache 命中' : '' },
+                                      {
+                                          value: snap.hashed[b] ? 'has a block hash' : 'no hash',
+                                          label: snap.hashed[b] ? 'the prefix cache can hit it' : '',
+                                      },
                                       ...(order !== undefined
-                                          ? [{ value: `空闲队列第 ${order + 1} 位`, label: order === 0 ? '下一个被分配/淘汰' : '' }]
+                                          ? [
+                                                {
+                                                    value: `position ${order + 1} in the free queue`,
+                                                    label: order === 0 ? 'next to be handed out / evicted' : '',
+                                                },
+                                            ]
                                           : []),
                                   ],
                         }))}
@@ -341,7 +353,7 @@ export function BlockPool({ trace, stepIndex, which = 'pool' }: { trace: Trace; 
                                 className="tiny"
                                 style={{ fill: 'var(--ink-2)', pointerEvents: 'none' }}
                             >
-                                缓存
+                                cached
                             </text>
                         )}
                     </g>
@@ -357,8 +369,8 @@ export function FreeQueue({ trace, stepIndex }: { trace: Trace; stepIndex: numbe
     const owners = lastOwners(trace, stepIndex);
     return (
         <div className="freeq">
-            <span className="note">空闲队列（先被分配 →）</span>
-            {snap.free.length === 0 && <span className="note">空：没有空闲块了</span>}
+            <span className="note">Free queue (handed out first →)</span>
+            {snap.free.length === 0 && <span className="note">empty: no free blocks left</span>}
             {snap.free.map((b) => {
                 const cached = snap.hashed[b] === 1;
                 const o = owners.get(b);

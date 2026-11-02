@@ -16,7 +16,7 @@ function Route() {
             <Suspense
                 fallback={
                     <main>
-                        <p className="muted">加载中…</p>
+                        <p className="muted">Loading…</p>
                     </main>
                 }
             >
@@ -28,9 +28,9 @@ function Route() {
         <>
             <TopBar />
             <main>
-                <h1>没有这个页面</h1>
+                <h1>Not found</h1>
                 <p className="lead">
-                    这里没有 <code>{path}</code>。
+                    No page at <code>{path}</code>.
                 </p>
             </main>
         </>

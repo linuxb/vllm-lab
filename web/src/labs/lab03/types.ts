@@ -12,27 +12,27 @@ export interface Lab03Data {
 
 export const SCENARIOS: Record<ScenarioId, { short: string; title: string; what: string; watch: string }> = {
     continuous: {
-        short: '连续批处理',
-        title: '请求随到随上：continuous batching',
-        what: 'A、B 一开始就在，C、D、E、F 陆续到达。每步预算 96 个 token，最多同时跑 4 个请求（max_num_seqs=4）。',
-        watch: '新请求不用等别人跑完：第 1 步 C 的整段 prefill 和 A、B 的 decode 挤在同一步里。再看第 5 步：E 到了，可 running 已经满 4 个，它只能等到第 6 步 A、C 退场。',
+        short: 'Continuous batching',
+        title: 'Requests join as they arrive: continuous batching',
+        what: 'A and B are there from the start; C, D, E and F arrive later. Each step has a budget of 96 tokens, and at most 4 requests can run at once (max_num_seqs=4).',
+        watch: 'New requests do not wait for others to finish: in step 1, the whole prefill of C shares the step with the decodes of A and B. Then look at step 5: E arrives, but 4 requests are already running, so it waits one step and joins in step 6, after A and C finish.',
     },
     chunked: {
-        short: '分块 prefill',
-        title: '长 prompt 被切块：chunked prefill',
-        what: 'A、B、C 三个短请求在 decode，第 2 步来了一个 120 token 的长 prompt L。每步预算只有 32 个 token。',
-        watch: 'running 先排：A、B、C 的 3 个 decode 先拿走 3 个预算，L 只能每步读 29 个，分 5 步读完。这 5 步里 A、B、C 一个 token 也没少生成：长 prompt 不会卡住别人的输出（TPOT 平稳），代价是 L 自己的首 token 晚到（TTFT 变长）。',
+        short: 'Chunked prefill',
+        title: 'A long prompt is cut into chunks: chunked prefill',
+        what: 'Three short requests A, B and C are decoding. In step 2 a long 120-token prompt L arrives. The budget is only 32 tokens per step.',
+        watch: 'Running requests go first: the 3 decodes of A, B and C take 3 tokens of budget, so L can read only 29 tokens per step and needs 5 steps. During those 5 steps A, B and C never miss a token: a long prompt does not stall the output of others (steady TPOT). The price is that the first token of L comes later (longer TTFT).',
     },
     preempt: {
-        short: '抢占',
-        title: 'KV 块不够：preemption 与重算',
-        what: 'KV 池只有 8 个可用块（每块 16 个 token），4 个请求各 30 个 token 的 prompt、要生成 12 个 token。',
-        watch: '一开始 4 个都能装下，可 token 数一过 32，每个请求都要第 3 个块。第 3 步池子不够了：调度器抢占 running 队尾的 D，第 4 步还不够，再抢占 C。等 A、B 跑完，C 恢复时 prefix cache 还留着它的 2 个整块，只需重算 1 个 token；D 的块已被别人用掉，得重算全部 32 个。',
+        short: 'Preemption',
+        title: 'Out of KV blocks: preemption and recompute',
+        what: 'The KV pool has only 8 usable blocks (16 tokens each). Four requests each have a 30-token prompt and want 12 output tokens.',
+        watch: 'At first all 4 fit. But once a request passes 32 tokens it needs a 3rd block. In step 3 the pool runs out: the scheduler preempts D, the last request in the running queue. In step 4 it is still short, so it preempts C too. When A and B finish, C comes back and the prefix cache still holds its 2 full blocks, so it recomputes just 1 token. The blocks of D were already reused by others, so D must recompute all 32 tokens.',
     },
     prefix: {
-        short: '前缀缓存',
-        title: '共享前缀：prefix caching',
-        what: 'R1~R4、R6 都以同一段 48 token 的 system prompt（3 个整块）开头，后面各接一个问题。中间插进一个无关的 120 token 长请求 X。池子只有 12 个可用块。',
-        watch: 'R2、R3 到达时直接命中 R1 算好的 3 个 system 块（×2、×3 是 ref_cnt：几个请求在共享）。R1~R3 跑完后块回到空闲队列：没 hash 的尾块（没写满，永远不会被命中）插到队头先复用；写满、有 hash 的块排到队尾，按 LRU 等着被命中或淘汰（虚线“缓存”块）。所以 R4 第 9 步来时照样命中 48 个。X 第 11 步要 8 个块，从队头拿：先拿没 hash 的，不够再淘汰最老的缓存块（block 5 的 hash 被清掉）。system 块此时正被 R4 用着，不在空闲队列里，毫发无损，第 18 步的 R6 还能命中。',
+        short: 'Prefix caching',
+        title: 'Shared prefix: prefix caching',
+        what: 'R1–R4 and R6 all start with the same 48-token system prompt (3 full blocks), followed by their own question. An unrelated 120-token request X comes in between. The pool has only 12 usable blocks.',
+        watch: 'R2 and R3 hit the 3 system blocks that R1 already computed (×2, ×3 is ref_cnt: how many requests share the block). When R1–R3 finish, their blocks go back to the free queue: tail blocks without a hash (not full, so they can never be hit) go to the front and are reused first; full blocks with a hash go to the back and wait in LRU order to be hit or evicted (the dashed “cached” blocks). So R4 still hits 48 tokens in step 9. In step 11, X needs 8 blocks and takes them from the front: first the blocks without a hash, then it evicts the oldest cached block (block 5 loses its hash). The system blocks are in use by R4 at that moment, so they are not in the free queue at all and survive: R6 still hits them in step 18.',
     },
 };

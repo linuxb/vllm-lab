@@ -4,13 +4,13 @@ import { useLabs } from './lib/api.ts';
 import { PARTS, WHERE } from './roadmap.ts';
 
 const PATH = [
-    { t: '文字', d: 'prompt' },
-    { t: 'token id', d: 'tokenizer' },
-    { t: '调度', d: 'Scheduler.schedule()' },
-    { t: 'KV 块', d: 'KVCacheManager' },
-    { t: 'forward', d: 'GPU，读写 HBM' },
-    { t: '新 token', d: 'Sampler' },
-    { t: '文字流', d: 'detokenize' },
+    { t: 'text', d: 'the prompt' },
+    { t: 'token ids', d: 'tokenizer' },
+    { t: 'schedule', d: 'Scheduler.schedule()' },
+    { t: 'KV blocks', d: 'KVCacheManager' },
+    { t: 'forward', d: 'GPU, reads/writes HBM' },
+    { t: 'new token', d: 'Sampler' },
+    { t: 'text stream', d: 'detokenize' },
 ];
 
 export function IndexPage() {
@@ -20,18 +20,18 @@ export function IndexPage() {
         <>
             <TopBar
                 nav={[
-                    { href: '#compute', label: '算力建议' },
-                    { href: '#start', label: '怎么用' },
+                    { href: '#compute', label: 'Compute plan' },
+                    { href: '#start', label: 'How to use' },
                 ]}
             />
             <main>
                 <h1>vllm-lab</h1>
                 <p className="lead">
-                    一组可视化的 vLLM 学习 lab：先建立心智模型，再深挖调度器和 KV cache，最后找到能参与开源贡献的切入点。每个页面的数据都来自真实的
-                    vLLM 代码：probe 驱动上一层目录里的 vLLM 源码（scheduler、KV cache manager、tokenizer、config），不加载权重、不需要 GPU，所以 Mac
-                    上就能跑。
+                    Visual labs for learning vLLM. First build a mental model, then dig into the scheduler and the KV cache, and finally find good
+                    places to contribute upstream. The data on every page comes from real vLLM code: a probe drives the vLLM source one folder up
+                    (scheduler, KV cache manager, tokenizer, config) without loading weights or needing a GPU, so it runs on a Mac.
                 </p>
-                <div className="pathstrip" aria-label="一个请求的主线">
+                <div className="pathstrip" aria-label="The main path of a request">
                     {PATH.map((p, i) => (
                         <div key={p.t} className="pathnode">
                             <b>{p.t}</b>
@@ -40,7 +40,7 @@ export function IndexPage() {
                         </div>
                     ))}
                 </div>
-                {error && <p className="muted">读取 lab 列表失败：{error}</p>}
+                {error && <p className="muted">Could not load the list of labs: {error}</p>}
                 {PARTS.map((part) => (
                     <section key={part.title} className="part">
                         <h2>{part.title}</h2>
@@ -59,18 +59,18 @@ export function IndexPage() {
                                         <div className="row">
                                             {ready ? (
                                                 <a className="btn" href={`/lab/${lab.id}`}>
-                                                    打开
+                                                    Open
                                                 </a>
                                             ) : lab.id === '11' ? (
                                                 <span className="note">
-                                                    先看文档：<code>docs/contributing.md</code>
+                                                    For now, read <code>docs/contributing.md</code> (in Chinese)
                                                 </span>
                                             ) : (
-                                                <span className="note">规划中</span>
+                                                <span className="note">planned</span>
                                             )}
                                             {l && (
                                                 <span className="note">
-                                                    {l.measuredAt ? `你最近一次运行：${l.measuredAt}` : `还没在本机跑过：./lab ${lab.id}`}
+                                                    {l.measuredAt ? `your latest run: ${l.measuredAt}` : `not run here yet: ./lab ${lab.id}`}
                                                 </span>
                                             )}
                                         </div>
@@ -81,34 +81,35 @@ export function IndexPage() {
                     </section>
                 ))}
                 <section id="compute" className="part">
-                    <h2>算力建议</h2>
+                    <h2>Compute plan</h2>
                     <div className="grid2">
                         <div className="card">
-                            <h3>现在：这台 M2 Max 就够</h3>
+                            <h3>Now: this M2 Max is enough</h3>
                             <p className="sub">
-                                第一、三、四部分讲的是调度和记账：纯 Python 逻辑，确定性的，CPU 上跑真实代码比 GPU
-                                上还好观察（每一步只要几毫秒，断点随便打）。Lab 01~03 全部在本机完成。
+                                Parts 1, 3 and 4 are about scheduling and bookkeeping: plain Python logic that always does the same thing for the same
+                                input. Running the real code on a CPU is even easier to watch than on a GPU (one step takes a few milliseconds, and
+                                you can set breakpoints anywhere). Labs 01–03 all run on this machine.
                             </p>
                         </div>
                         <div className="card">
-                            <h3>到第二部分：申请一台单卡 GPU 机器</h3>
+                            <h3>For Part 2: get a machine with one GPU</h3>
                             <p className="sub">
-                                TTFT / TPOT / 吞吐的真实数字、CUDA Graph、FlashAttention 只能在 NVIDIA GPU 上量。<b>一张 L4 24GB（或 A10G 24GB）</b>
-                                就够跑 Qwen3-0.6B ~ 8B 级别的模型，做
-                                <code>vllm bench serve</code> 和 profile；想看 H100 级别的带宽/算力拐点、fp8 KV，再按小时租 1×H100。多卡（TP/PP、PD
-                                分离）放到最后，需要时再提。
+                                Real TTFT, TPOT and throughput numbers, CUDA graphs and FlashAttention can only be measured on an NVIDIA GPU.{' '}
+                                <b>One L4 24GB (or A10G 24GB)</b> is enough to run models from Qwen3-0.6B up to 8B, run <code>vllm bench serve</code>{' '}
+                                and profile. To see the turning points of H100-class bandwidth and compute, or an fp8 KV cache, rent 1×H100 by the
+                                hour. Multi-GPU work (TP/PP, splitting prefill and decode) comes last; ask for it when you get there.
                             </p>
                         </div>
                     </div>
                 </section>
                 <section id="start" className="part">
-                    <h2>怎么用</h2>
+                    <h2>How to use</h2>
                     <pre className="code">
                         {[
-                            './lab env        # 检查 vLLM checkout、.venv、HF 缓存、node',
-                            './lab serve      # 打开 http://127.0.0.1:8766/',
-                            './lab 03         # 在本机重跑 lab 03 的 probe，页面换成你的数据',
-                            'VLLM_SRC=~/wt/pr-123 ./lab 03   # 换一个 vLLM checkout（比如某个 PR）再跑',
+                            './lab env        # check the vLLM checkout, .venv, HF cache, node',
+                            './lab serve      # open http://127.0.0.1:8766/',
+                            './lab 03         # rerun the probe of lab 03 here; the page switches to your data',
+                            'VLLM_SRC=~/wt/pr-123 ./lab 03   # run against another vLLM checkout (e.g. a PR)',
                         ].map((l) => (
                             <div key={l}>{l}</div>
                         ))}

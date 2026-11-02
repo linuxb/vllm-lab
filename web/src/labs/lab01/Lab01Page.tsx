@@ -7,10 +7,10 @@ import { TokenizeStep } from './TokenizeStep.tsx';
 import type { Lab01Data } from './types.ts';
 
 const NAV = [
-    { href: '#idea', label: '地图' },
-    { href: '#tokenize', label: '1 分词' },
-    { href: '#loop', label: '2 引擎循环' },
-    { href: '#stream', label: '3 流式输出' },
+    { href: '#idea', label: 'Map' },
+    { href: '#tokenize', label: '1 Tokenize' },
+    { href: '#loop', label: '2 Engine loop' },
+    { href: '#stream', label: '3 Streaming' },
 ];
 
 export default function Lab01Page() {
@@ -20,16 +20,17 @@ export default function Lab01Page() {
     return (
         <LabShell
             id="01"
-            title="Lab01 · 一个请求的一生"
+            title="Lab01 · Life of a request"
             lead={
                 <>
-                    从一句 “{d.tokenize.prompt}” 开始：它怎样变成 token id，怎样在 EngineCore 的循环里一步步被调度，怎样一个 token 一个 token
-                    地流回来。分词器和调度器都是真实的 vLLM 代码，只有模型 forward 是假的。
+                    It starts with one sentence, “{d.tokenize.prompt}”: how it becomes token ids, how it is scheduled step by step in the loop of
+                    EngineCore, and how it streams back one token at a time. The tokenizer and the scheduler are real vLLM code; only the model
+                    forward pass is fake.
                 </>
             }
             nav={NAV}
             res={res}
-            chips={[`tokenizer: ${d.tokenize.model}`, `${d.trace.steps.length} 步真实调度`]}
+            chips={[`tokenizer: ${d.tokenize.model}`, `${d.trace.steps.length} real scheduler steps`]}
             onReload={reload}
         >
             <MapStep />

@@ -23,8 +23,8 @@ export function FloorStep({ data, s }: { data: Lab02Data; s: LedgerState }) {
     const cap = Math.max(1, L.conc);
     const xs = BATCHES.filter((x) => x <= Math.max(cap, 1));
     const series = [
-        { key: 'sys', label: '系统吞吐上限', color: '--sA', points: xs.map((x) => ({ x, y: x / step(x).t })), dots: true },
-        { key: 'mem', label: '只看带宽', color: '--sC', dashed: true, points: xs.map((x) => ({ x, y: x / step(x).tMem })) },
+        { key: 'sys', label: 'throughput ceiling', color: '--sA', points: xs.map((x) => ({ x, y: x / step(x).t })), dots: true },
+        { key: 'mem', label: 'bandwidth only', color: '--sC', dashed: true, points: xs.map((x) => ({ x, y: x / step(x).tMem })) },
     ];
     const bb = Math.min(b, xs[xs.length - 1] ?? 1);
     const cur = step(bb);
@@ -32,23 +32,24 @@ export function FloorStep({ data, s }: { data: Lab02Data; s: LedgerState }) {
     return (
         <Section
             id="floor"
-            step="2 从显存到速度"
-            title="decode 每一步都要把权重从 HBM 读一遍"
+            step="2 Memory to speed"
+            title="Every decode step reads all the weights from HBM"
             lead={
                 <>
-                    decode 时每个请求这一步只算 1 个 token，但 GPU 得把<b>全部权重</b>和这个请求<b>全部历史 KV</b>{' '}
-                    从显存（HBM）读进计算单元。读的速度就是显存带宽。所以一步至少要 <code>(权重 + Σ KV) ÷ 带宽</code>{' '}
-                    这么久。把更多请求塞进同一步，权重只读一遍、大家分摊，吞吐就上去了。这是估算的上限，不是实测。
+                    In decode, each request computes just 1 token per step, but the GPU still has to read <b>all the weights</b> and the{' '}
+                    <b>whole KV history</b> of the request from GPU memory (HBM) into its compute units. The read speed is the memory bandwidth, so a
+                    step takes at least <code>(weights + Σ KV) ÷ bandwidth</code>. Put more requests into the same step and the weights are read once
+                    and shared, so throughput goes up. These are estimated ceilings, not measurements.
                 </>
             }
         >
-            <Card title={`${L.g.name} 上的 ${L.m.name.split('/').pop()}：batch 越大，吞吐越高，直到撞上算力或显存`}>
+            <Card title={`${L.m.name.split('/').pop()} on ${L.g.name}: bigger batches give more throughput, until they hit compute or memory`}>
                 {L.fits ? (
                     <>
                         <LineChart
                             series={series}
-                            ariaLabel="系统 decode 吞吐上限随 batch 大小变化"
-                            xLabel="同一步里 decode 的请求数（batch）"
+                            ariaLabel="Decode throughput ceiling by batch size"
+                            xLabel="requests decoding in the same step (batch size)"
                             xLog
                             yLog
                             xTicks={xs}
@@ -59,47 +60,49 @@ export function FloorStep({ data, s }: { data: Lab02Data; s: LedgerState }) {
                             tip={(x) => ({
                                 title: `batch = ${x}`,
                                 rows: [
-                                    { value: fmtMs(step(x).t * 1000), label: '每步至少' },
-                                    { value: fmtTokS(x / step(x).t), label: '系统吞吐', color: '--sA' },
-                                    { value: fmtTokS(1 / step(x).t), label: '单请求速度' },
+                                    { value: fmtMs(step(x).t * 1000), label: 'per step, at least' },
+                                    { value: fmtTokS(x / step(x).t), label: 'system throughput', color: '--sA' },
+                                    { value: fmtTokS(1 / step(x).t), label: 'speed of one request' },
                                 ],
                             })}
                         />
                         <div className="readout">
-                            <Counter label={`batch = ${bb}：每步读`} value={`${(cur.bytes / 1e9).toFixed(1)} GB`} />
+                            <Counter label={`batch = ${bb}: read per step`} value={`${(cur.bytes / 1e9).toFixed(1)} GB`} />
                             <Counter
-                                label="每步至少"
+                                label="time per step, at least"
                                 value={fmtMs(cur.t * 1000)}
-                                note={<span className="note">{cur.tComp > cur.tMem ? '卡在算力' : '卡在带宽'}</span>}
+                                note={<span className="note">{cur.tComp > cur.tMem ? 'compute-bound' : 'bandwidth-bound'}</span>}
                             />
-                            <Counter label="单请求速度上限" value={fmtTokS(1 / cur.t)} />
-                            <Counter label="系统吞吐上限" value={fmtTokS(bb / cur.t)} />
+                            <Counter label="speed of one request, at most" value={fmtTokS(1 / cur.t)} />
+                            <Counter label="system throughput, at most" value={fmtTokS(bb / cur.t)} />
                         </div>
                         <p className="note">
-                            曲线画到 {fmtInt(cap)} 为止：KV 池只够同时放这么多个 {fmtInt(s.ctx)} token 的请求（上一节的账本）。想要更大的
-                            batch，就得更大的 KV 池。
+                            The curve stops at {fmtInt(cap)}: the KV pool only holds that many {fmtInt(s.ctx)}-token requests at once (see the ledger
+                            above). A bigger batch needs a bigger KV pool.
                         </p>
                     </>
                 ) : (
-                    <p className="bad-note">这个组合连权重都放不下，换一张卡或量化权重再看。</p>
+                    <p className="bad-note">This setup cannot even hold the weights. Pick another GPU or quantize the weights.</p>
                 )}
             </Card>
             <Why>
-                <strong>prefill 和 decode 是两种活。</strong> prefill 一步算成百上千个 token，每读一个权重字节能做很多次乘加，瓶颈在算力；decode
-                一步每请求 1 个 token，瓶颈在带宽。
+                <strong>Prefill and decode are two different jobs.</strong> Prefill computes hundreds or thousands of tokens per step, so each byte of
+                weights it reads is used for many multiply-adds: it is limited by compute. Decode has 1 token per request per step: it is limited by
+                bandwidth.
                 {ridge && (
                     <>
                         {' '}
-                        拐点大约是 <b>算力 ÷ 带宽</b>：{L.g.name} 上一步里凑够约 <b>{fmtInt(ridge)}</b> 个 token，GPU 才从“等显存”变成“等算力”。
+                        The turning point is roughly <b>compute ÷ bandwidth</b>: on {L.g.name}, a step needs about <b>{fmtInt(ridge)}</b> tokens
+                        before the GPU stops waiting for memory and starts waiting for compute.
                     </>
                 )}{' '}
-                vLLM 的很多设计都是为了让 GPU 两头都不闲着：continuous batching 攒大 decode batch，chunked prefill 把 prefill 掺进 decode 步里，CUDA
-                Graph 砍掉小 batch 的启动开销。
+                Many vLLM designs keep both sides busy: continuous batching builds big decode batches, chunked prefill mixes prefill into decode
+                steps, and CUDA graphs cut the launch cost of small batches.
             </Why>
             <Takeaway>
                 {L.g.tflops === null
-                    ? '本机 M2 Max 走的是 vLLM 的 CPU 后端，没有 tensor core，算力上限远低于 GPU，这里只画了带宽上限。想看真实的 GPU 曲线，需要一台 GPU 机器（见首页的算力建议）。'
-                    : '这条曲线就是“怎么把 GPU 用满”的答案：在 TPOT 可接受的前提下，让每一步里有尽量多的请求。调度器（Lab 03）和 KV 池大小（本页）一起决定了你能把 batch 推到多大。'}
+                    ? 'This M2 Max runs the vLLM CPU backend. It has no tensor cores, so its compute ceiling is far below a GPU, and only the bandwidth ceiling is drawn here. To see real GPU curves you need a GPU machine (see the compute plan on the home page).'
+                    : 'This curve answers “how do I keep the GPU busy?”: as long as TPOT stays acceptable, put as many requests as you can into each step. The scheduler (Lab 03) and the size of the KV pool (this page) together decide how big the batch can get.'}
             </Takeaway>
         </Section>
     );

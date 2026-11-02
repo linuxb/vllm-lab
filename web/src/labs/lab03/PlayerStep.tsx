@@ -11,18 +11,18 @@ import { SCENARIOS, type Lab03Data, type ScenarioId } from './types.ts';
 const CODE: { id?: string; text: string; ref?: string }[] = [
     { text: 'def schedule():', ref: 'scheduler.py:698' },
     { text: '    token_budget = max_num_batched_tokens' },
-    { text: '    # ① 先排 RUNNING：已经在跑的请求优先（decode 优先）', ref: ':792' },
+    { text: '    # ① RUNNING first: requests already running go first', ref: ':792' },
     { id: 'run', text: '    for req in running:' },
-    { id: 'run', text: '        n = req.num_tokens - req.num_computed_tokens   # 还差几个没算' },
+    { id: 'run', text: '        n = req.num_tokens - req.num_computed_tokens  # still to do' },
     { id: 'chunkrun', text: '        n = min(n, long_prefill_token_threshold, token_budget)' },
-    { id: 'preempt', text: '        while not kv.allocate_slots(req, n):         # 块不够', ref: 'kv_cache_manager.py:379' },
-    { id: 'preempt', text: '            preempt(running.pop())                 # 抢占队尾，释放它的块' },
+    { id: 'preempt', text: '        while not kv.allocate_slots(req, n):  # no room', ref: 'kv_cache_manager.py:379' },
+    { id: 'preempt', text: '            preempt(running.pop())  # evict the tail, free its blocks' },
     { id: 'run', text: '        token_budget -= n' },
-    { text: '    # ② 再排 WAITING：本步只要发生过抢占就跳过', ref: ':1048' },
+    { text: '    # ② then WAITING: skipped if anything was preempted', ref: ':1048' },
     { id: 'wait', text: '    while waiting and token_budget > 0:' },
     { id: 'seqs', text: '        if len(running) == max_num_seqs: break' },
-    { id: 'hit', text: '        blocks, n_hit = kv.get_computed_blocks(req)   # prefix cache', ref: 'kv_cache_manager.py:266' },
-    { id: 'chunk', text: '        n = min(req.num_tokens - n_hit, token_budget)  # 放不下就切块' },
+    { id: 'hit', text: '        blocks, n_hit = kv.get_computed_blocks(req)  # prefix cache', ref: 'kv_cache_manager.py:266' },
+    { id: 'chunk', text: '        n = min(req.num_tokens - n_hit, token_budget)  # chunk it' },
     { id: 'nokv', text: '        if not kv.allocate_slots(req, n, blocks): break' },
     { id: 'wait', text: '        running.append(waiting.pop()); token_budget -= n' },
     { text: '    return SchedulerOutput(num_scheduled_tokens, ...)' },
@@ -83,13 +83,14 @@ export function PlayerStep({ data }: { data: Lab03Data }) {
     return (
         <Section
             id="player"
-            step="1 逐步回放"
-            title="真实 Scheduler 的每一步"
+            step="1 Replay"
+            title="Every step of the real Scheduler"
             source={sc}
             lead={
                 <>
-                    下面每一格都来自 vLLM 自己的 <code>Scheduler.schedule()</code>：probe 把请求喂给它，假装 GPU 跑完了，再调用{' '}
-                    <code>update_from_output()</code>，一步一步记下它的决定。选一个场景，按「播放」或点上面的步号。
+                    Every cell below comes from vLLM's own <code>Scheduler.schedule()</code>: the probe feeds it requests, pretends the GPU ran, calls{' '}
+                    <code>update_from_output()</code>, and records each decision, step by step. Pick a scenario, then press Play or click a step
+                    number.
                 </>
             }
         >
@@ -97,7 +98,7 @@ export function PlayerStep({ data }: { data: Lab03Data }) {
                 title={meta.title}
                 tools={
                     <Segmented
-                        label="场景"
+                        label="Scenario"
                         value={sc}
                         onChange={pick}
                         options={(Object.keys(SCENARIOS) as ScenarioId[]).map((id) => ({ id, label: SCENARIOS[id].short }))}
@@ -105,16 +106,15 @@ export function PlayerStep({ data }: { data: Lab03Data }) {
                 }
             >
                 <p className="sub">
-                    {meta.what} <b>看点：</b>
-                    {meta.watch}
+                    {meta.what} <b>What to watch:</b> {meta.watch}
                 </p>
                 <div className="chips-row">
                     <span className="chip">max_num_batched_tokens = {trace.config.budget}</span>
                     <span className="chip">max_num_seqs = {trace.config.maxSeqs}</span>
                     <span className="chip">
-                        KV 池 {usable} 块 × {trace.config.blockSize} token
+                        KV pool: {usable} blocks × {trace.config.blockSize} tokens
                     </span>
-                    <span className="chip">prefix caching {trace.config.prefixCaching ? '开' : '关'}</span>
+                    <span className="chip">prefix caching {trace.config.prefixCaching ? 'on' : 'off'}</span>
                 </div>
                 <TraceGantt trace={trace} states={states} sel={i} onSelect={(v) => (setSel(v), setPlaying(false))} />
                 <Legend
@@ -122,16 +122,16 @@ export function PlayerStep({ data }: { data: Lab03Data }) {
                         { label: KIND.prefill.name, color: KIND.prefill.color },
                         { label: KIND.decode.name, color: KIND.decode.color },
                         { label: KIND.resume.name, color: KIND.resume.color },
-                        { label: '浅色 = 还没读完（不采样）', color: '--axis' },
-                        { label: '斜线 = waiting 排队；红 = 被抢占', color: '--grid' },
+                        { label: 'light = prompt not finished (no sampling)', color: '--axis' },
+                        { label: 'striped = queued in waiting; red = preempted', color: '--grid' },
                     ]}
                 />
                 <div className="range-row">
                     <button className="btn" type="button" onClick={() => (i + 1 >= trace.steps.length && setSel(0), setPlaying((p) => !p))}>
-                        {playing ? '暂停' : '播放'}
+                        {playing ? 'Pause' : 'Play'}
                     </button>
                     <button className="ghost" type="button" onClick={() => setSel(Math.max(0, i - 1))} disabled={i === 0}>
-                        ◀ 上一步
+                        ◀ Back
                     </button>
                     <button
                         className="ghost"
@@ -139,14 +139,14 @@ export function PlayerStep({ data }: { data: Lab03Data }) {
                         onClick={() => setSel(Math.min(trace.steps.length - 1, i + 1))}
                         disabled={i + 1 >= trace.steps.length}
                     >
-                        下一步 ▶
+                        Next ▶
                     </button>
                     <input
                         type="range"
                         min={0}
                         max={trace.steps.length - 1}
                         value={i}
-                        aria-label="选择第几步"
+                        aria-label="Pick a step"
                         onChange={(e) => (setSel(+e.target.value), setPlaying(false))}
                     />
                     <span className="mono">
@@ -156,7 +156,7 @@ export function PlayerStep({ data }: { data: Lab03Data }) {
             </Card>
 
             <div className="grid2">
-                <Card title={`step ${st.step}：调度器为什么这么排`}>
+                <Card title={`Step ${st.step}: why the scheduler did this`}>
                     <ol className="steplog">
                         {narrate(trace, i).map((l, k) => (
                             <li key={k} className="pop">
@@ -165,7 +165,7 @@ export function PlayerStep({ data }: { data: Lab03Data }) {
                         ))}
                     </ol>
                 </Card>
-                <Card title="对应 schedule() 里的哪几行">
+                <Card title="Which lines of schedule() made the call">
                     <pre className="code">
                         {CODE.map((l, k) => (
                             <div key={k} className={l.id && on.has(l.id) ? 'hl' : undefined}>
@@ -175,12 +175,13 @@ export function PlayerStep({ data }: { data: Lab03Data }) {
                         ))}
                     </pre>
                     <p className="note">
-                        简化版：去掉了多模态 encoder、投机解码、LoRA、KV connector 等分支。真身在 vllm/v1/core/sched/scheduler.py。
+                        Simplified: the branches for multimodal encoders, speculative decoding, LoRA and KV connectors are left out. The real code is
+                        in vllm/v1/core/sched/scheduler.py.
                     </p>
                 </Card>
             </div>
 
-            <Card title="这一步的 token 预算（一个水壶，按顺序倒进各个杯子）">
+            <Card title="This step's token budget (one kettle, poured into the cups in order)">
                 <BudgetBar trace={trace} step={st} />
                 <div className="queues">
                     <span className="note">running</span>
@@ -192,7 +193,7 @@ export function PlayerStep({ data }: { data: Lab03Data }) {
                     <span className="note" style={{ marginLeft: 14 }}>
                         waiting
                     </span>
-                    {st.waiting.length === 0 && <span className="note">空</span>}
+                    {st.waiting.length === 0 && <span className="note">empty</span>}
                     {st.waiting.map((id) => (
                         <span key={id} className={`qchip${st.preempted.includes(id) ? ' bad' : ''}`}>
                             {id}
@@ -201,24 +202,25 @@ export function PlayerStep({ data }: { data: Lab03Data }) {
                 </div>
                 <TokenBars trace={trace} states={states[i]} />
                 <p className="note">
-                    每条是一个请求的全部 token（prompt + max_tokens，虚线是 prompt 的结尾）。斜线 = prefix cache 命中，浅色 = 以前步骤算过，深色 =
-                    本步算的。
+                    Each bar holds all the tokens of one request (prompt + max_tokens; the dashed line marks the end of the prompt). Striped = prefix
+                    cache hit, light = computed in earlier steps, dark = computed in this step.
                 </p>
             </Card>
 
-            <Card title="KV block 池（schedule() 之后，也就是这一步 forward 时 GPU 上的样子）">
+            <Card title="KV block pool (after schedule(): what the GPU sees during this step's forward pass)">
                 <div className="readout">
-                    <Counter label="正在用的块" value={`${inUse} / ${usable}`} />
-                    <Counter label="空闲但留着缓存" value={cached} note={<span className="note">ref_cnt=0 但有 hash</span>} />
-                    <Counter label="空闲队列长度" value={snap.free.length} />
-                    <Counter label="本步抢占" value={st.preempted.length ? st.preempted.join('、') : '无'} />
+                    <Counter label="blocks in use" value={`${inUse} / ${usable}`} />
+                    <Counter label="free but still cached" value={cached} note={<span className="note">ref_cnt=0 but has a hash</span>} />
+                    <Counter label="free queue length" value={snap.free.length} />
+                    <Counter label="preempted this step" value={st.preempted.length ? st.preempted.join(', ') : 'none'} />
                 </div>
                 <BlockPool trace={trace} stepIndex={i} />
                 <FreeQueue trace={trace} stepIndex={i} />
                 <p className="note">
-                    颜色 = 属于哪个请求；×N = ref_cnt（N 个请求共享这个块）；虚线浅色“缓存”= 没人用了但 hash 还在，命中时用 <code>touch()</code>{' '}
-                    从空闲队列里摘出来。<code>free_blocks()</code> 释放时，没 hash 的块插到队头（先复用），有 hash
-                    的排到队尾（LRU）；分配新块从队头拿，顺手清掉它的 hash（<code>_maybe_evict_cached_block</code>）。block 0 是 null block。
+                    Color = which request owns the block; ×N = ref_cnt (N requests share it); dashed and light “cached” = nobody uses it, but its hash
+                    is kept, and a hit takes it back out of the free queue with <code>touch()</code>. When <code>free_blocks()</code> releases blocks,
+                    the ones without a hash go to the front of the queue (reused first) and the ones with a hash go to the back (LRU). New blocks come
+                    from the front, and their old hash is dropped (<code>_maybe_evict_cached_block</code>). Block 0 is the null block.
                 </p>
             </Card>
         </Section>

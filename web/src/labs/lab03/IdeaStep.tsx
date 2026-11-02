@@ -8,25 +8,25 @@ type Toy = 'prefill' | 'decode' | 'chunk';
 // Three cups from the analogy: [already computed, total tokens]
 const TOYS: Record<Toy, { label: string; computed: number; total: number; pour: number; say: string }> = {
     prefill: {
-        label: '新请求',
+        label: 'New request',
         computed: 0,
         total: 40,
         pour: 40,
-        say: '刚到的请求：num_computed_tokens = 0，num_tokens = 40（prompt）。差 40 个，预算够就一次倒满：这就是 prefill。',
+        say: 'A request that just arrived: num_computed_tokens = 0, num_tokens = 40 (the prompt). It is 40 tokens behind, and if the budget allows, the cup is filled in one go. That is prefill.',
     },
     decode: {
-        label: '正在生成',
+        label: 'Generating',
         computed: 40,
         total: 41,
         pour: 1,
-        say: '上一步刚采样出 1 个新 token，num_tokens 变成 41，而 KV 只算到 40。差 1 个：这就是 decode。',
+        say: 'The last step sampled 1 new token, so num_tokens is now 41 while the KV is computed only up to 40. It is 1 token behind. That is decode.',
     },
     chunk: {
-        label: '长 prompt',
+        label: 'Long prompt',
         computed: 0,
         total: 120,
         pour: 29,
-        say: '差 120 个，可壶里只剩 29 个预算：先倒 29 个，下一步接着倒。这就是 chunked prefill。',
+        say: 'It is 120 tokens behind, but only 29 tokens of budget are left in the kettle: pour 29 now and the rest in the next steps. That is chunked prefill.',
     },
 };
 
@@ -39,29 +39,30 @@ export function IdeaStep() {
     return (
         <Section
             id="idea"
-            step="心智模型"
-            title="调度器只做一件事：让每个请求“追上”自己"
+            step="Mental model"
+            title="The scheduler does one thing: help every request catch up"
             lead={
                 <>
-                    vLLM 的 <code>schedule()</code> 开头有一段 Woosuk 写的注释，是理解整个调度器的钥匙：调度器里<b>没有</b> “prefill 阶段”和 “decode
-                    阶段”。每个请求只有两个数：<code>num_computed_tokens</code>（KV 已经算好的 token 数）和 <code>num_tokens</code>（prompt + 已生成的
-                    token）。每一步，调度器给请求分配一些 token，让前者追上后者。
+                    A comment by Woosuk at the top of vLLM's <code>schedule()</code> is the key to the whole scheduler: there is <b>no</b> “prefill
+                    phase” and no “decode phase”. Each request has just two numbers: <code>num_computed_tokens</code> (tokens whose KV is already
+                    computed) and <code>num_tokens</code> (the prompt plus the tokens generated so far). Each step, the scheduler gives requests some
+                    tokens so the first number catches up with the second.
                 </>
             }
         >
             <div className="grid2">
                 <Card
-                    title="把请求想成杯子，把 token 预算想成一壶水"
+                    title="Think of requests as cups and the token budget as a kettle"
                     tools={
                         <Segmented
-                            label="例子"
+                            label="Example"
                             value={toy}
                             onChange={setToy}
                             options={(Object.keys(TOYS) as Toy[]).map((id) => ({ id, label: TOYS[id].label }))}
                         />
                     }
                 >
-                    <svg className="chart" viewBox={`0 0 ${W * 3} ${H + 30}`} style={{ maxWidth: 360 }} role="img" aria-label="杯子类比">
+                    <svg className="chart" viewBox={`0 0 ${W * 3} ${H + 30}`} style={{ maxWidth: 360 }} role="img" aria-label="The cup analogy">
                         <rect x={W} y={10} width={W * 0.7} height={H - 10} rx={10} fill="none" stroke="var(--axis)" strokeWidth={2} />
                         <rect
                             x={W + 2}
@@ -97,33 +98,37 @@ export function IdeaStep() {
                             computed = {t.computed}
                         </text>
                         <text x={W + W * 0.35} y={H + 22} textAnchor="middle" className="small">
-                            本步倒入 {t.pour}
+                            poured this step: {t.pour}
                         </text>
                     </svg>
                     <p className="sub">{t.say}</p>
                 </Card>
-                <Card title="倒水的规矩（就这三条）">
+                <Card title="The pouring rules (just three)">
                     <ol className="rules">
                         <li>
-                            <b>先给已经在跑的杯子倒（running 队列）。</b> 它们大多只差 1 个（decode），这样正在生成的请求每一步都不停：输出流畅。
+                            <b>Pour into the cups that are already running first (the running queue).</b> Most of them are only 1 token behind
+                            (decode), so requests that are generating never stall: the output keeps flowing.
                         </li>
                         <li>
-                            <b>壶里还有水，再从排队的杯子里接新的（waiting 队列）。</b> 先查 prefix cache：别人已经算过的前缀直接拿来用，不用再倒。
+                            <b>If water is left, take new cups from the line (the waiting queue).</b> Check the prefix cache first: a prefix that
+                            someone already computed is reused, so there is no need to pour it again.
                         </li>
                         <li>
-                            <b>倒之前先问 KV 池要地方。</b> 每 16 个 token 占一个 KV block。要不到：对 running 的请求就抢占队尾的人腾地方；对 waiting
-                            的请求就先别进来。
+                            <b>Before pouring, ask the KV pool for room.</b> Every 16 tokens take one KV block. If there is no room: for a running
+                            request, preempt the last one in the queue to make space; a waiting request simply does not get in yet.
                         </li>
                     </ol>
                     <Why>
-                        三个旋钮决定一切：壶有多大（<code>max_num_batched_tokens</code>，默认在线服务 2048~8192），桌上最多几个杯子（
-                        <code>max_num_seqs</code>），KV 池有多少块（由显存决定，见 Lab 02）。
+                        Three knobs decide everything: how big the kettle is (<code>max_num_batched_tokens</code>, 2048–8192 by default for online
+                        serving), how many cups fit on the table (<code>max_num_seqs</code>), and how many blocks the KV pool has (set by GPU memory,
+                        see Lab 02).
                     </Why>
                 </Card>
             </div>
             <Takeaway>
-                一步 = 一次 GPU forward。这一步里，有的请求在读 prompt、有的在生成、有的在重算，全部拼成一个大 batch 一起算。这就是 continuous
-                batching：不用凑齐一批再开始，也不用等整批结束。
+                One step = one GPU forward pass. In that step some requests are reading their prompt, some are generating, some are recomputing, and
+                they all form one big batch. That is continuous batching: no need to wait for a full batch to start, and no need to wait for the whole
+                batch to finish.
             </Takeaway>
         </Section>
     );

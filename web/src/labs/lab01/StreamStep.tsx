@@ -35,17 +35,18 @@ export function StreamStep({ data }: { data: Lab01Data }) {
     return (
         <Section
             id="stream"
-            step="3 流式输出"
-            title="token id → 文字：一块一块流回去"
+            step="3 Streaming"
+            title="Token ids → text: streamed back piece by piece"
             source="stream"
             lead={
                 <>
-                    每一步 forward 给 Q 采样出 1 个 token id，OutputProcessor 用同一个 tokenizer 把它增量地变回文字，推给客户端。下面的文字是用真实
-                    tokenizer 解码出来的（模型输出是写好的剧本：我们没有加载权重）。
+                    Each forward pass samples 1 token id for Q. OutputProcessor uses the same tokenizer to turn it back into text bit by bit and
+                    pushes it to the client. The text below is decoded by the real tokenizer (the model output itself is a script, because no weights
+                    are loaded).
                 </>
             }
         >
-            <Card title="客户端看到的输出">
+            <Card title="What the client sees">
                 <div className="streamed">
                     <span className="prompt-text">{data.tokenize.prompt}</span>
                     {shown.map((s, i) => (
@@ -56,26 +57,26 @@ export function StreamStep({ data }: { data: Lab01Data }) {
                     <span className="caret" />
                 </div>
                 <div className="range-row">
-                    <span className="sub">第几个输出 token</span>
+                    <span className="sub">output token</span>
                     <input
                         type="range"
                         min={0}
                         max={data.stream.length - 1}
                         value={k}
                         onChange={(e) => setK(+e.target.value)}
-                        aria-label="输出 token 序号"
+                        aria-label="Output token number"
                     />
                     <span className="mono">
-                        #{k + 1}：id {data.stream[k].id} → “{data.stream[k].delta}”（step {data.stream[k].step}）
+                        #{k + 1}: id {data.stream[k].id} → “{data.stream[k].delta}” (step {data.stream[k].step})
                     </span>
                 </div>
             </Card>
-            <Card title="把“步”换成“毫秒”：TTFT、TPOT 和吞吐">
+            <Card title="From steps to milliseconds: TTFT, TPOT and throughput">
                 <p className="sub">
-                    一步要多久？粗略地说 = 固定开销（每步都要把全部权重从显存读一遍、启动 kernel）+ 每个 token
-                    的计算量。拖动两个滑块，看同一份调度在时间轴上变成什么样。
+                    How long is one step? Roughly: a fixed cost (every step reads all the weights from GPU memory and launches its kernels) plus some
+                    work per token. Drag the two sliders to see the same schedule on a time axis.
                 </p>
-                <svg className="chart" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="每一步的时长">
+                <svg className="chart" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="How long each step takes">
                     {trace.steps.map((st, i) => {
                         const hasQ = st.sched.some((r) => r.id === 'Q');
                         const w = timing.dur[i] * sc;
@@ -92,8 +93,8 @@ export function StreamStep({ data }: { data: Lab01Data }) {
                                 {...target(() => ({
                                     title: `step ${st.step}`,
                                     rows: [
-                                        { value: fmtMs(timing.dur[i]), label: `${st.used} 个 token` },
-                                        { value: hasQ ? 'Q 在这一步里' : 'Q 不在（排队中或未到）', label: '' },
+                                        { value: fmtMs(timing.dur[i]), label: `${st.used} tokens` },
+                                        { value: hasQ ? 'Q is in this step' : 'Q is not in this step (queued, or not here yet)', label: '' },
                                     ],
                                 }))}
                             />
@@ -101,7 +102,7 @@ export function StreamStep({ data }: { data: Lab01Data }) {
                     })}
                     <line x1={1 + timing.t0[q.arrive] * sc} x2={1 + timing.t0[q.arrive] * sc} y1={6} y2={48} stroke="var(--bad)" strokeWidth={2} />
                     <text x={3 + timing.t0[q.arrive] * sc} y={60} className="tiny" style={{ fill: 'var(--bad)' }}>
-                        Q 到达
+                        Q arrives
                     </text>
                     <text x={W - 2} y={60} textAnchor="end" className="tick">
                         {fmtMs(timing.total)}
@@ -109,13 +110,13 @@ export function StreamStep({ data }: { data: Lab01Data }) {
                 </svg>
                 <Legend
                     items={[
-                        { label: '没有 Q 的步', color: '--axis' },
-                        { label: 'Q 的 prefill（出第一个 token）', color: '--sA' },
-                        { label: 'Q 的 decode', color: '--sC' },
+                        { label: 'steps without Q', color: '--axis' },
+                        { label: 'prefill of Q (gives the first token)', color: '--sA' },
+                        { label: 'decode of Q', color: '--sC' },
                     ]}
                 />
                 <div className="range-row">
-                    <span className="sub">固定开销/步</span>
+                    <span className="sub">fixed cost per step</span>
                     <input
                         type="range"
                         min={1}
@@ -123,11 +124,11 @@ export function StreamStep({ data }: { data: Lab01Data }) {
                         step={0.5}
                         value={fixed}
                         onChange={(e) => setFixed(+e.target.value)}
-                        aria-label="每步固定开销 ms"
+                        aria-label="Fixed cost per step in ms"
                         style={{ flex: '0 1 160px' }}
                     />
                     <span className="mono">{fmtMs(fixed)}</span>
-                    <span className="sub">计算/token</span>
+                    <span className="sub">compute per token</span>
                     <input
                         type="range"
                         min={0.005}
@@ -135,21 +136,22 @@ export function StreamStep({ data }: { data: Lab01Data }) {
                         step={0.005}
                         value={perTok}
                         onChange={(e) => setPerTok(+e.target.value)}
-                        aria-label="每个 token 的计算 ms"
+                        aria-label="Compute per token in ms"
                         style={{ flex: '0 1 160px' }}
                     />
                     <span className="mono">{perTok.toFixed(3)} ms</span>
                 </div>
                 <div className="readout">
-                    <Counter label="Q 的 TTFT（到达 → 第一个 token）" value={fmtMs(timing.ttft)} />
-                    <Counter label="Q 的 TPOT（之后每个 token）" value={fmtMs(timing.tpot)} />
-                    <Counter label="系统输出吞吐（全部请求）" value={`${timing.tput.toFixed(0)} tok/s`} />
+                    <Counter label="TTFT of Q (arrival → first token)" value={fmtMs(timing.ttft)} />
+                    <Counter label="TPOT of Q (each later token)" value={fmtMs(timing.tpot)} />
+                    <Counter label="system output throughput (all requests)" value={`${timing.tput.toFixed(0)} tok/s`} />
                 </div>
                 <Why>
-                    <strong>为什么 decode 要攒 batch？</strong> 只有 decode 的步里 token
-                    很少，时长几乎全是“固定开销”：一个请求跑是这么久，十个请求一起跑也差不多这么久，但产出了十倍的 token。这就是 vLLM
-                    把能并的请求都塞进同一步的原因（吞吐），也是一个长 prefill 混进来会让所有人那一步变慢的原因（TPOT 抖动）。真实的系数要在 GPU
-                    上量：Lab 02 用显存带宽估算固定开销，GPU 机器上可以直接用 <code>vllm bench serve</code> 测。
+                    <strong>Why batch the decodes?</strong> A step that only decodes has very few tokens, so its time is almost all “fixed cost”: one
+                    request takes about as long as ten requests together, but ten requests produce ten times the tokens. That is why vLLM packs every
+                    request it can into the same step (throughput), and also why a long prefill mixed in makes that step slower for everyone (TPOT
+                    jitter). The real numbers must be measured on a GPU: Lab 02 estimates the fixed cost from memory bandwidth, and on a GPU machine
+                    you can measure it with <code>vllm bench serve</code>.
                 </Why>
             </Card>
         </Section>

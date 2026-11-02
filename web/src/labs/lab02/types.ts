@@ -34,25 +34,25 @@ export interface Gpu {
 
 // Datasheet numbers (dense, no sparsity). Usable memory is a little below the nominal size.
 export const GPUS: Gpu[] = [
-    { id: 'l4', name: 'L4 24GB', memGiB: 24, bwGBs: 300, tflops: 121, note: '便宜的推理卡，云上最容易申请' },
+    { id: 'l4', name: 'L4 24GB', memGiB: 24, bwGBs: 300, tflops: 121, note: 'a cheap inference card, the easiest one to get in the cloud' },
     { id: 'a100-40', name: 'A100 40GB', memGiB: 40, bwGBs: 1555, tflops: 312 },
     { id: 'a100-80', name: 'A100 80GB', memGiB: 80, bwGBs: 2039, tflops: 312 },
     { id: 'h100', name: 'H100 80GB SXM', memGiB: 80, bwGBs: 3350, tflops: 989 },
     { id: 'h200', name: 'H200 141GB', memGiB: 141, bwGBs: 4800, tflops: 989 },
     {
         id: 'm2max',
-        name: 'M2 Max 64GB（本机）',
+        name: 'M2 Max 64GB (this Mac)',
         memGiB: 64,
         bwGBs: 400,
         tflops: null,
-        note: '统一内存；vLLM CPU 后端用 VLLM_CPU_KVCACHE_SPACE 指定 KV 空间',
+        note: 'unified memory; the vLLM CPU backend sets the KV space with VLLM_CPU_KVCACHE_SPACE',
     },
 ];
 
 export const DTYPES = [
     { id: 'bf16', label: 'bf16', bytes: 2 },
     { id: 'fp8', label: 'fp8', bytes: 1 },
-    { id: 'int4', label: 'int4（权重）', bytes: 0.5 },
+    { id: 'int4', label: 'int4 (weights)', bytes: 0.5 },
 ] as const;
 
 export const short = (name: string) => name.split('/').pop()!;

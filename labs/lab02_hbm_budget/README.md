@@ -1,33 +1,40 @@
-# Lab02 · HBM 账本
+# Lab02 · The HBM ledger
 
-> 显存怎么分给权重、激活和 KV cache；一个 token 的 KV 有多重；显存带宽怎样给 decode 速度设上限。
+> How GPU memory is split between weights, activations and the KV cache; how heavy the KV of one token is; how memory bandwidth caps decode speed.
 
-## 你会看到什么
+## What you will see
 
-1. **显存账本**：选模型、显卡、精度、`gpu_memory_utilization`，看 vLLM 启动时那本账：权重 → 激活峰值 → 剩下的全部切成 KV block。块数、能装多少 token、能同时容纳多少请求。
-2. **每个 token 的 KV**：`2 × 层数 × KV 头数 × 头维度 × 字节数`。0.6B 的 Qwen3 和 8B 的 Llama-3.1 几乎一样重，7B 的 Qwen1.5（MHA）是它们的 4 倍：决定 KV 大小的是结构，不是参数量。
-3. **从显存到速度**：decode 每一步都要把全部权重和每个请求的历史 KV 从 HBM 读一遍，于是 `(权重 + ΣKV) ÷ 带宽` 是每步时间的下限。batch 越大，权重读一遍被越多请求分摊，吞吐越高，直到撞上算力或 KV 池的容量。
+1. **The memory ledger**: pick a model, a GPU, the precisions and `gpu_memory_utilization`, and read the ledger vLLM keeps at startup: weights →
+   activation peak → everything left is cut into KV blocks. You get the number of blocks, how many tokens fit, and how many requests fit at once.
+2. **KV per token**: `2 × layers × KV heads × head size × bytes`. Qwen3-0.6B and Llama-3.1-8B need almost the same amount, while Qwen1.5-7B (MHA)
+   needs 4 times more: the KV size is set by the model's shape, not by its number of parameters.
+3. **From memory to speed**: every decode step reads all the weights and the KV history of every request from HBM, so `(weights + ΣKV) ÷
+   bandwidth` is the shortest a step can be. A bigger batch shares one read of the weights across more requests, so throughput goes up until it
+   hits compute or the size of the KV pool.
 
-## 数据从哪来
+## Where the data comes from
 
-`probe.py` 用 vLLM 自己的类算账，不加载权重：
+`probe.py` does the math with vLLM's own classes and loads no weights:
 
-- 本机缓存了 `config.json` 的模型（opt-125m、Qwen3-0.6B、Qwen1.5-7B）经 vLLM 的 `ModelConfig` 读出层数、KV 头数、头维度；
-- 其余模型（Llama-3.1-8B/70B、Qwen3-8B/32B）用公开 config 的数值；
-- 每块大小来自 `FullAttentionSpec.page_size_bytes`，16 GiB 能分多少块来自 `get_kv_cache_config_from_groups()`（引擎 profile 之后走的同一条路）。
+- models whose `config.json` is cached here (opt-125m, Qwen3-0.6B, Qwen1.5-7B) are read through vLLM's `ModelConfig` to get the number of layers,
+  KV heads and the head size;
+- the other models (Llama-3.1-8B/70B, Qwen3-8B/32B) use the values from their public configs;
+- the size of a block comes from `FullAttentionSpec.page_size_bytes`, and the number of blocks 16 GiB buys comes from
+  `get_kv_cache_config_from_groups()` (the same path the engine takes after profiling).
 
-显卡的显存、带宽、算力是公开规格（dense bf16），页面上的耗时都是**估算的下限**，不是实测。
+GPU memory, bandwidth and compute are public spec numbers (dense bf16). All times on the page are **estimated lower bounds**, not measurements.
 
-## 去源码里看
+## Where to look in the source
 
-| 位置 | 是什么 |
+| Where | What it is |
 | --- | --- |
-| `vllm/v1/worker/gpu_worker.py` `determine_available_memory()` | 跑一次 profile forward，量出能给 KV 的显存 |
-| `vllm/v1/kv_cache_interface.py` `AttentionSpec.page_size_bytes` | 一个 block 在一层里占多少字节 |
-| `vllm/v1/core/kv_cache_planning.py` `get_kv_cache_config_from_groups()` | 可用显存 → block 数 |
-| `vllm/config/cache.py` `gpu_memory_utilization` | 默认 0.92（可扩展 KV cache 时 1.0） |
+| `vllm/v1/worker/gpu_worker.py` `determine_available_memory()` | runs one profiling forward pass to find how much memory the KV cache can get |
+| `vllm/v1/kv_cache_interface.py` `AttentionSpec.page_size_bytes` | how many bytes one block takes in one layer |
+| `vllm/v1/core/kv_cache_planning.py` `get_kv_cache_config_from_groups()` | free memory → number of blocks |
+| `vllm/config/cache.py` `gpu_memory_utilization` | 0.92 by default (1.0 with the extensible KV cache) |
 
-## 想一想
+## Questions to think about
 
-- 把 KV 换成 fp8，块数翻倍。代价是什么？什么时候不值？
-- 70B 模型在一张 80GB 卡上放不下 bf16 权重。张量并行（TP=2）之后，每张卡上的 KV 池有多大？KV 头只有 8 个时，TP=16 会遇到什么问题？
+- An fp8 KV cache doubles the number of blocks. What does it cost? When is it not worth it?
+- A 70B model's bf16 weights do not fit on one 80GB GPU. With tensor parallelism (TP=2), how big is the KV pool on each GPU? With only 8 KV
+  heads, what goes wrong at TP=16?

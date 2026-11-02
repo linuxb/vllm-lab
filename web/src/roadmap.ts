@@ -15,71 +15,103 @@ export interface Part {
     labs: PlannedLab[];
 }
 
-export const WHERE = { mac: '本机 CPU 即可', gpu: '需要 GPU', both: '本机 + GPU 实测' } as const;
+export const WHERE = { mac: 'runs on this Mac', gpu: 'needs a GPU', both: 'Mac + GPU numbers' } as const;
 
 export const PARTS: Part[] = [
     {
-        title: '第一部分 · 心智模型',
-        goal: '先有一张全局地图：请求怎么变成 token、显存怎么分、调度器每一步在想什么。',
+        title: 'Part 1 · Mental model',
+        goal: 'Get the big picture first: how a request becomes tokens, how GPU memory is split, and what the scheduler thinks about in every step.',
         labs: [
-            { id: '01', title: '一个请求的一生', blurb: '文字 → token → 引擎循环 → 流式输出，以及 TTFT / TPOT 是什么。', where: 'mac' },
-            { id: '02', title: 'HBM 账本', blurb: '权重、激活、KV cache 怎么分显存；KV 有多重；带宽怎样给 decode 速度设上限。', where: 'mac' },
-            { id: '03', title: '一步调度', blurb: '真实 Scheduler 逐步回放：连续批处理、分块 prefill、抢占、前缀复用。', where: 'mac' },
+            {
+                id: '01',
+                title: 'Life of a request',
+                blurb: 'Text → tokens → engine loop → streamed output, and what TTFT and TPOT mean.',
+                where: 'mac',
+            },
+            {
+                id: '02',
+                title: 'The HBM ledger',
+                blurb: 'How weights, activations and the KV cache share GPU memory; how heavy the KV is; how bandwidth caps decode speed.',
+                where: 'mac',
+            },
+            {
+                id: '03',
+                title: 'One scheduler step',
+                blurb: 'A step-by-step replay of the real Scheduler: continuous batching, chunked prefill, preemption, prefix reuse.',
+                where: 'mac',
+            },
         ],
     },
     {
-        title: '第二部分 · 吞吐与延迟',
-        goal: '把 GPU 用满，同时让首 token 快、出字稳。',
+        title: 'Part 2 · Throughput and latency',
+        goal: 'Keep the GPU busy, while the first token comes fast and the output stays steady.',
         labs: [
             {
                 id: '04',
-                title: 'Roofline：为什么要攒 batch',
-                blurb: 'prefill 卡算力、decode 卡带宽；在本机和 GPU 上实测矩阵乘的拐点。',
+                title: 'Roofline: why batching pays',
+                blurb: 'Prefill is limited by compute, decode by bandwidth; measure the turning point of a matmul on the Mac and on a GPU.',
                 where: 'both',
             },
             {
                 id: '05',
-                title: 'TTFT 与 TPOT 的拉锯',
-                blurb: '扫 max_num_batched_tokens、long_prefill_token_threshold、prefill cadence，看两条延迟曲线怎么此消彼长。',
+                title: 'The TTFT vs TPOT tug of war',
+                blurb: 'Sweep max_num_batched_tokens, long_prefill_token_threshold and the prefill cadence, and watch the two latency curves trade off.',
                 where: 'both',
             },
-            { id: '06', title: 'CUDA Graph 与异步调度', blurb: 'CPU 调度和 GPU 计算怎样重叠；小 batch 的 kernel 启动开销去哪了。', where: 'gpu' },
+            {
+                id: '06',
+                title: 'CUDA graphs and async scheduling',
+                blurb: 'How CPU scheduling overlaps GPU compute, and where the kernel launch cost of small batches goes.',
+                where: 'gpu',
+            },
         ],
     },
     {
-        title: '第三部分 · 调度器深挖',
-        goal: '读懂 schedule() 的每个分支，能自己构造边界场景。',
+        title: 'Part 3 · Scheduler deep dive',
+        goal: 'Understand every branch of schedule() and build edge cases on your own.',
         labs: [
             {
                 id: '07',
-                title: '抢占、优先级与准入',
-                blurb: 'FCFS 与 priority 抢占谁、watermark、max_num_active_seqs，KV 池打满时的重试风暴。',
+                title: 'Preemption, priority and admission',
+                blurb: 'Who gets preempted under FCFS vs priority, the watermark, max_num_active_seqs, and the retry storm when the KV pool is full.',
                 where: 'mac',
             },
-            { id: '08', title: '投机解码遇上调度器', blurb: 'spec token、lookahead slot、被拒绝的 draft 怎样回滚 KV。', where: 'mac' },
+            {
+                id: '08',
+                title: 'Speculative decoding meets the scheduler',
+                blurb: 'Spec tokens, lookahead slots, and how rejected drafts roll back the KV.',
+                where: 'mac',
+            },
         ],
     },
     {
-        title: '第四部分 · KV cache 深挖',
-        goal: '从一个 block 的生老病死，到跨机器搬运 KV。',
+        title: 'Part 4 · KV cache deep dive',
+        goal: 'From the life and death of one block to moving KV between machines.',
         labs: [
             {
                 id: '09',
-                title: 'Prefix caching 的 hash 链与淘汰',
-                blurb: 'block hash 怎样链起来、touch / free / evict 的顺序、部分块的 CoW。',
+                title: 'Prefix caching: hash chains and eviction',
+                blurb: 'How block hashes chain together, the order of touch / free / evict, and copy-on-write for partial blocks.',
                 where: 'mac',
             },
             {
                 id: '10',
-                title: '混合模型、KV 卸载与 PD 分离',
-                blurb: 'sliding window / Mamba 的多组 KV、CPU 卸载、prefill 与 decode 分到不同机器。',
+                title: 'Hybrid models, KV offload and the PD split',
+                blurb: 'Several KV groups for sliding window and Mamba, offloading to CPU, prefill and decode on different machines.',
                 where: 'both',
             },
         ],
     },
     {
-        title: '第五部分 · 走向贡献',
-        goal: '知道社区在忙什么、哪里缺人、什么样的 PR 会被合。',
-        labs: [{ id: '11', title: '贡献地图', blurb: '调度器 / KV cache 的热点议题、适合切入的 issue、被合并与被拒的 PR 长什么样。', where: 'mac' }],
+        title: 'Part 5 · Toward contributing',
+        goal: 'Know what the community is busy with, where help is needed, and what kind of PR gets merged.',
+        labs: [
+            {
+                id: '11',
+                title: 'Contribution map',
+                blurb: 'Hot topics in the scheduler and KV cache, issues worth starting from, and what merged and rejected PRs look like.',
+                where: 'mac',
+            },
+        ],
     },
 ];

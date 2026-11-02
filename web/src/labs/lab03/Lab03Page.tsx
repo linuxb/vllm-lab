@@ -6,29 +6,44 @@ import { PlayerStep } from './PlayerStep.tsx';
 import type { Lab03Data } from './types.ts';
 
 const NAV = [
-    { href: '#idea', label: '心智模型' },
-    { href: '#player', label: '1 逐步回放' },
-    { href: '#knobs', label: '2 旋钮与源码' },
+    { href: '#idea', label: 'Mental model' },
+    { href: '#player', label: '1 Replay' },
+    { href: '#knobs', label: '2 Knobs & source' },
 ];
 
 const KNOBS = [
-    ['--max-num-batched-tokens', '壶的大小：一步最多算多少 token。大 → 吞吐高、prefill 快；小 → 每步短，decode 更平稳。'],
-    ['--max-num-seqs', '桌上最多几个杯子：同时 running 的请求数上限。'],
-    ['--long-prefill-token-threshold', '单个请求一步最多倒多少：防止一个超长 prompt 把整壶独占（只有一个请求时不生效）。'],
-    ['--enable-prefix-caching', '默认开。关掉后 get_computed_blocks() 永远返回 0 命中。'],
-    ['--scheduling-policy priority', '抢占不再挑队尾，而是挑 (priority, arrival_time) 最大的那个。'],
-    ['--gpu-memory-utilization / --num-gpu-blocks-override', '决定 KV 池的块数，也就决定什么时候开始抢占。'],
+    [
+        '--max-num-batched-tokens',
+        'The size of the kettle: the most tokens one step can compute. Bigger → more throughput and faster prefill; smaller → shorter steps and smoother decode.',
+    ],
+    ['--max-num-seqs', 'How many cups fit on the table: the most requests running at once.'],
+    [
+        '--long-prefill-token-threshold',
+        'The most one request can get per step, so one huge prompt cannot take the whole kettle (ignored when it is the only request).',
+    ],
+    ['--enable-prefix-caching', 'On by default. When it is off, get_computed_blocks() always returns 0 hits.'],
+    [
+        '--scheduling-policy priority',
+        'Preemption no longer picks the tail of the queue; it picks the request with the largest (priority, arrival_time).',
+    ],
+    ['--gpu-memory-utilization / --num-gpu-blocks-override', 'Set how many blocks the KV pool has, and so when preemption starts.'],
 ];
 
 const SOURCES = [
-    ['vllm/v1/core/sched/scheduler.py:698', 'Scheduler.schedule()：上面伪代码的真身'],
-    ['vllm/v1/core/sched/scheduler.py:1798', '_preempt_request()：释放块、状态改为 PREEMPTED、放回 waiting 队首'],
-    ['vllm/v1/core/sched/scheduler.py:2252', 'update_from_output()：拿到采样结果，追加 token，判断结束，释放块'],
-    ['vllm/v1/core/kv_cache_manager.py:379', 'KVCacheManager.allocate_slots()：要块，不够就返回 None'],
-    ['vllm/v1/core/kv_cache_manager.py:266', 'get_computed_blocks()：prefix cache 查找'],
+    ['vllm/v1/core/sched/scheduler.py:698', 'Scheduler.schedule(): the real version of the pseudo-code above'],
+    [
+        'vllm/v1/core/sched/scheduler.py:1798',
+        '_preempt_request(): frees the blocks, sets the status to PREEMPTED, puts the request back at the head of waiting',
+    ],
+    ['vllm/v1/core/sched/scheduler.py:2252', 'update_from_output(): takes the sampled tokens, appends them, checks for finish, frees blocks'],
+    ['vllm/v1/core/kv_cache_manager.py:379', 'KVCacheManager.allocate_slots(): asks for blocks, returns None if there are not enough'],
+    ['vllm/v1/core/kv_cache_manager.py:266', 'get_computed_blocks(): the prefix cache lookup'],
     ['vllm/v1/core/block_pool.py:706', 'BlockPool.get_new_blocks() / touch() / free_blocks()'],
-    ['vllm/v1/core/kv_cache_utils.py:260', 'FreeKVCacheBlockQueue：O(1) 摘除的双向链表，LRU 淘汰顺序'],
-    ['tests/v1/core/test_scheduler.py', '想改调度器，先读它的单测：probe 用的 create_scheduler() 就来自 tests/v1/core/utils.py'],
+    ['vllm/v1/core/kv_cache_utils.py:260', 'FreeKVCacheBlockQueue: a doubly linked list with O(1) removal, in LRU eviction order'],
+    [
+        'tests/v1/core/test_scheduler.py',
+        'Read the unit tests before you change the scheduler: the probe uses create_scheduler() from tests/v1/core/utils.py',
+    ],
 ];
 
 export default function Lab03Page() {
@@ -38,28 +53,29 @@ export default function Lab03Page() {
     return (
         <LabShell
             id="03"
-            title="Lab03 · 一步调度"
+            title="Lab03 · One scheduler step"
             lead={
                 <>
-                    vLLM 每一步都要回答同一个问题：这一次 GPU forward，哪些请求、各算多少个 token？这一页把真实的 v1 <code>Scheduler</code>{' '}
-                    跑在四个小场景上，一步一步回放它的决定：连续批处理、分块 prefill、显存不够时的抢占、共享前缀的复用。
+                    Every step, vLLM answers the same question: for this GPU forward pass, which requests run, and how many tokens does each get? This
+                    page runs the real v1 <code>Scheduler</code> on four small scenarios and replays its decisions step by step: continuous batching,
+                    chunked prefill, preemption when GPU memory runs out, and reuse of a shared prefix.
                 </>
             }
             nav={NAV}
             res={res}
-            chips={['不需要 GPU：probe 伪造模型输出', `每块 ${d.continuous.config.blockSize} token`]}
+            chips={['No GPU needed: the probe fakes the model output', `${d.continuous.config.blockSize} tokens per block`]}
             onReload={reload}
         >
             <IdeaStep />
             <PlayerStep data={d} />
             <Section
                 id="knobs"
-                step="2 旋钮与源码"
-                title="真实部署里拧的就是这几个旋钮"
-                lead="上面四个场景，其实就是把这些参数拧到很小，让行为一眼可见。"
+                step="2 Knobs & source"
+                title="These are the knobs you turn in a real deployment"
+                lead="The four scenarios above use these same settings, just turned very small so the behavior is easy to see."
             >
                 <div className="grid2">
-                    <Card title="vllm serve 参数 → 场景里的什么">
+                    <Card title="vllm serve flag → what it changes in the scenarios">
                         <table>
                             <tbody>
                                 {KNOBS.map(([k, v]) => (
@@ -73,7 +89,7 @@ export default function Lab03Page() {
                             </tbody>
                         </table>
                     </Card>
-                    <Card title="去源码里看（行号对应当前 vLLM checkout）">
+                    <Card title="Where to look in the source (line numbers match the current vLLM checkout)">
                         <table>
                             <tbody>
                                 {SOURCES.map(([k, v]) => (

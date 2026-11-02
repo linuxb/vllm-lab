@@ -842,38 +842,9 @@ pre.code .ref {
 }
 
 /* ---- lab 01: map, tokens, loop, stream */
-svg.map .lane {
-    fill: var(--wash);
-    stroke: var(--border);
-}
-svg.map .node {
-    cursor: pointer;
-    outline: none;
-}
-svg.map .node rect {
-    fill: var(--surface);
-    stroke: var(--axis);
-    stroke-width: 1.2;
-    transition:
-        stroke 0.15s,
-        fill 0.15s;
-}
-svg.map .node:hover rect,
-svg.map .node:focus rect {
-    stroke: var(--accent);
-}
-svg.map .node.on rect {
-    stroke: var(--accent);
-    stroke-width: 2.5;
-    fill: color-mix(in srgb, var(--accent) 12%, var(--surface));
-}
 svg .ntitle {
     font-size: 13px;
     font-weight: 600;
-}
-svg .arrow.loop {
-    stroke: var(--sC);
-    stroke-dasharray: 4 3;
 }
 svg .token-dot {
     fill: var(--bad);
@@ -1059,4 +1030,140 @@ svg .token-dot {
 }
 .card td code {
     overflow-wrap: anywhere;
+}
+
+.tok.partial .piece {
+    font-size: 12px;
+    color: var(--ink-2);
+}
+.charmap {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 14px;
+    font-size: 12px;
+    color: var(--ink-2);
+}
+
+/* ---- architecture map (arch-diagram skill): shared 8-color palette, identical in both themes.
+   Light: pastel fill + stroke-color border. Dark: stroke color at low alpha as fill + pastel border.
+   Arrows: 2px, orthogonal, block arrowhead, in the stroke color of the source node. */
+:root {
+    --pal-blue-fill: #a5d8ff;
+    --pal-blue-stroke: #1971c2;
+    --pal-green-fill: #b2f2bb;
+    --pal-green-stroke: #2f9e44;
+    --pal-violet-fill: #d0bfff;
+    --pal-violet-stroke: #6741d9;
+    --pal-teal-fill: #99e9f2;
+    --pal-teal-stroke: #0c8599;
+    --pal-red-stroke: #e03131;
+}
+.pal-blue {
+    --pf: var(--pal-blue-fill);
+    --ps: var(--pal-blue-stroke);
+}
+.pal-green {
+    --pf: var(--pal-green-fill);
+    --ps: var(--pal-green-stroke);
+}
+.pal-violet {
+    --pf: var(--pal-violet-fill);
+    --ps: var(--pal-violet-stroke);
+}
+.pal-teal {
+    --pf: var(--pal-teal-fill);
+    --ps: var(--pal-teal-stroke);
+}
+svg.map {
+    --node-fill: var(--pf);
+    --node-line: var(--ps);
+    --lane-alpha: 12%;
+}
+svg.map .lane {
+    fill: color-mix(in srgb, var(--pf) var(--lane-alpha), transparent);
+    stroke: color-mix(in srgb, var(--ps) 50%, transparent);
+    stroke-width: 1.5;
+    stroke-dasharray: 6 4;
+}
+svg.map .node {
+    cursor: pointer;
+    outline: none;
+}
+svg.map .node rect {
+    fill: var(--pf);
+    stroke: var(--ps);
+    stroke-width: 2;
+    transition: stroke-width 0.15s;
+}
+svg.map .node .ntitle {
+    fill: var(--ink);
+}
+svg.map .node .nsub {
+    fill: var(--ink-2);
+}
+svg.map .node:hover rect,
+svg.map .node:focus rect {
+    stroke-width: 3;
+}
+svg.map .node.on rect {
+    stroke-width: 3.5;
+    filter: drop-shadow(0 0 6px color-mix(in srgb, var(--ps) 55%, transparent));
+}
+svg.map .edge path {
+    fill: none;
+    stroke: var(--ps);
+    stroke-width: 2;
+    stroke-linejoin: round;
+}
+svg.map .edge.loop path {
+    stroke-dasharray: 5 4;
+}
+svg.map .ah {
+    fill: var(--ps);
+}
+svg.map .elabel {
+    font-size: 10.5px;
+    font-weight: 600;
+    fill: var(--ps);
+    paint-order: stroke;
+    stroke: var(--surface);
+    stroke-width: 4px;
+    stroke-linejoin: round;
+}
+svg.map .token-dot {
+    fill: var(--pal-red-stroke);
+}
+@media (prefers-color-scheme: dark) {
+    :root:not([data-theme='light']) svg.map {
+        --lane-alpha: 8%;
+    }
+    :root:not([data-theme='light']) svg.map .node rect {
+        fill: color-mix(in srgb, var(--ps) 22%, transparent);
+        stroke: var(--pf);
+    }
+    :root:not([data-theme='light']) svg.map .edge path {
+        stroke: var(--pf);
+    }
+    :root:not([data-theme='light']) svg.map .ah {
+        fill: var(--pf);
+    }
+    :root:not([data-theme='light']) svg.map .elabel {
+        fill: var(--pf);
+    }
+}
+:root[data-theme='dark'] svg.map {
+    --lane-alpha: 8%;
+}
+:root[data-theme='dark'] svg.map .node rect {
+    fill: color-mix(in srgb, var(--ps) 22%, transparent);
+    stroke: var(--pf);
+}
+:root[data-theme='dark'] svg.map .edge path {
+    stroke: var(--pf);
+}
+:root[data-theme='dark'] svg.map .ah {
+    fill: var(--pf);
+}
+:root[data-theme='dark'] svg.map .elabel {
+    fill: var(--pf);
 }

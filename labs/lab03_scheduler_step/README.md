@@ -1,52 +1,61 @@
-# Lab03 · 一步调度
+# Lab03 · One scheduler step
 
-> 真实的 v1 Scheduler 在四个小场景上逐步回放：连续批处理、分块 prefill、KV 不够时的抢占、共享前缀的复用。
+> A step-by-step replay of the real v1 Scheduler on four small scenarios: continuous batching, chunked prefill, preemption when KV blocks run out, and reuse of a shared prefix.
 
-## 心智模型
+## The mental model
 
-调度器里没有“prefill 阶段”和“decode 阶段”。每个请求只有 `num_computed_tokens` 和 `num_tokens` 两个数，每一步调度器给请求分 token，让前者追上后者（见 `schedule()` 开头 Woosuk 的注释）。规矩只有三条：
+The scheduler has no “prefill phase” and no “decode phase”. Each request has just two numbers, `num_computed_tokens` and `num_tokens`. In every
+step the scheduler gives requests some tokens so the first number catches up with the second (see Woosuk's comment at the top of `schedule()`).
+There are only three rules:
 
-1. 先排 running（大多只差 1 个 token：decode），
-2. 预算还有剩，再从 waiting 接新的（先查 prefix cache），
-3. 每次都要先问 KV 池要块；running 要不到就抢占队尾，waiting 要不到就先别进来。
+1. running requests go first (most of them are only 1 token behind: decode);
+2. if budget is left, take new requests from waiting (check the prefix cache first);
+3. always ask the KV pool for blocks first; if a running request gets none, preempt the last one in the queue; if a waiting request gets none, it
+   does not get in yet.
 
-## 四个场景
+## Four scenarios
 
-| 场景 | 拧了哪个旋钮 | 看点 |
+| Scenario | Which knob is turned | What to watch |
 | --- | --- | --- |
-| `continuous` | 请求陆续到达，`max_num_seqs=4` | 新请求和别人的 decode 挤在同一步；running 满了就得等 |
-| `chunked` | `max_num_batched_tokens=32` | 120 token 的 prompt 被切成 29 token 一块，别人的 decode 一步没停 |
-| `preempt` | KV 池只有 8 块 | 抢占队尾、恢复时靠 prefix cache 少算（C 只重算 1 个 token） |
-| `prefix` | 48 token 的共享 system prompt，池子 12 块 | ref_cnt 共享、空闲但留着 hash 的块、LRU 淘汰顺序 |
+| `continuous` | requests arrive over time, `max_num_seqs=4` | new requests share a step with the decodes of others; when running is full, they wait |
+| `chunked` | `max_num_batched_tokens=32` | a 120-token prompt is cut into 29-token chunks, while the others never miss a decode |
+| `preempt` | the KV pool has only 8 blocks | the tail of the queue is preempted; on resume the prefix cache saves work (C recomputes just 1 token) |
+| `prefix` | a shared 48-token system prompt, a pool of 12 blocks | shared blocks with ref_cnt, free blocks that keep their hash, the LRU eviction order |
 
-页面上每一步都有：调度器为什么这么排（自动生成的说明）、对应 `schedule()` 简化版的哪几行、token 预算怎么分、每个请求的 token 进度、KV block 池和空闲队列。
+For every step the page shows: why the scheduler did what it did (a generated explanation), which lines of a simplified `schedule()` made the
+call, how the token budget was split, the token progress of every request, and the KV block pool with its free queue.
 
-## 运行
+## Run it
 
 ```bash
-./lab 03                          # 用当前 vLLM checkout 重跑四个场景
-VLLM_SRC=/path/to/pr-worktree ./lab 03   # 换一个 checkout（比如要 review 的 PR）对比行为
+./lab 03                                 # rerun the four scenarios with the current vLLM checkout
+VLLM_SRC=/path/to/pr-worktree ./lab 03   # use another checkout (for example a PR you review) and compare
 ```
 
-probe 用的 `create_scheduler()` 来自 vLLM 自己的单测工具 `tests/v1/core/utils.py`，没有模型：每步之后伪造 `ModelRunnerOutput`（给追上进度的请求“采样”一个 token），再交给 `update_from_output()`。
+The probe uses `create_scheduler()` from vLLM's own test helpers in `tests/v1/core/utils.py`. There is no model: after every step it fakes a
+`ModelRunnerOutput` (it “samples” one token for each request that has caught up) and hands it to `update_from_output()`.
 
-## 一个容易忽略的细节
+## A detail that is easy to miss
 
-`BlockPool.free_blocks()` 释放块时分两种：**没有 hash 的块**（没写满的尾块，永远不会被命中）插到空闲队列**队头**，下次优先复用；**有 hash 的块**排到**队尾**，按 LRU 等着被命中或淘汰。所以 prefix 场景里 X 来要 8 个块时，先拿走的是没 hash 的块，最后才淘汰最老的缓存块。
+When `BlockPool.free_blocks()` frees blocks, it treats two kinds differently. **Blocks without a hash** (tail blocks that are not full and can
+never be hit) go to the **front** of the free queue and are reused first. **Blocks with a hash** go to the **back** and wait in LRU order to be
+hit or evicted. That is why, in the prefix scenario, X first takes the blocks without a hash when it asks for 8 blocks, and only then evicts the
+oldest cached block.
 
-## 去源码里看
+## Where to look in the source
 
-| 位置 | 是什么 |
+| Where | What it is |
 | --- | --- |
-| `vllm/v1/core/sched/scheduler.py` `schedule()` | running 循环（行内注释 “First, schedule the RUNNING requests”）和 waiting 循环 |
-| `vllm/v1/core/sched/scheduler.py` `_preempt_request()` | 释放块、状态改 PREEMPTED、放回 waiting 队首 |
-| `vllm/v1/core/kv_cache_manager.py` `allocate_slots()` | 块布局的 ASCII 图值得细读 |
-| `vllm/v1/core/block_pool.py` `get_new_blocks()` / `touch()` / `free_blocks()` | 块的分配、命中、释放 |
-| `vllm/v1/core/kv_cache_utils.py` `FreeKVCacheBlockQueue` | O(1) 摘除的双向链表 |
-| `tests/v1/core/test_scheduler.py` | 想改调度器，先读它 |
+| `vllm/v1/core/sched/scheduler.py` `schedule()` | the running loop (comment “First, schedule the RUNNING requests”) and the waiting loop |
+| `vllm/v1/core/sched/scheduler.py` `_preempt_request()` | frees the blocks, sets the status to PREEMPTED, puts the request back at the head of waiting |
+| `vllm/v1/core/kv_cache_manager.py` `allocate_slots()` | the ASCII picture of the block layout is worth reading slowly |
+| `vllm/v1/core/block_pool.py` `get_new_blocks()` / `touch()` / `free_blocks()` | handing out, hitting and freeing blocks |
+| `vllm/v1/core/kv_cache_utils.py` `FreeKVCacheBlockQueue` | a doubly linked list with O(1) removal |
+| `tests/v1/core/test_scheduler.py` | read it before you change the scheduler |
 
-## 想一想
+## Questions to think about
 
-- preempt 场景里，为什么本步发生过抢占就不再接纳 waiting？去掉这个条件会怎样？
-- prefix 场景里如果 X 有 200 个 token，system 块还能活下来吗？R4 还在跑和已经跑完，结果有什么不同？
-- 上游 issue #64460 说 KV 池打满时调度器反复重试准入，让 decode 的 TPOT 涨了 2.3 倍。用这个 probe 能不能复现“每步都在尝试接纳、每步都失败”？（Lab 07 的起点。）
+- In the preempt scenario, why does the scheduler admit no waiting request in a step where it preempted someone? What breaks without this rule?
+- In the prefix scenario, would the system blocks survive if X had 200 tokens? Does it matter whether R4 is still running or already finished?
+- Upstream issue #64460 says that when the KV pool is full, the scheduler keeps retrying admission and decode TPOT grows 2.3×. Can this probe
+  reproduce “every step tries to admit, every step fails”? (That is where Lab 07 starts.)

@@ -54,63 +54,64 @@ export function LedgerStep({ data, s, set }: { data: Lab02Data; s: LedgerState; 
     const W = 800;
     const sc = (W - 2) / L.total;
     const segs = [
-        { label: '模型权重', v: L.weights, color: '--sD' },
-        { label: '激活峰值 + CUDA Graph 等', v: L.reserve, color: '--s7' },
-        { label: 'KV cache 块池', v: L.kv, color: '--sA' },
-        { label: `留给别人（1 − ${s.util}）`, v: L.total - L.budget, color: '--grid' },
+        { label: 'model weights', v: L.weights, color: '--sD' },
+        { label: 'activation peak + CUDA graphs etc.', v: L.reserve, color: '--s7' },
+        { label: 'KV cache block pool', v: L.kv, color: '--sA' },
+        { label: `left for others (1 − ${s.util})`, v: L.total - L.budget, color: '--grid' },
     ];
     let x = 1;
     const local = data.models.find((m) => m.vllmBlocksFor16GiB);
     return (
         <Section
             id="idea"
-            step="心智模型"
-            title="显存是一本账：先付权重，再留余量，剩下的全给 KV cache"
+            step="Mental model"
+            title="GPU memory is a ledger: pay for the weights, keep a margin, give the rest to the KV cache"
             source="models"
             lead={
                 <>
-                    vLLM 启动时做三件事：加载权重；用一批假数据跑一次最大规模的 forward，量出激活值的峰值（<code>determine_available_memory()</code>
-                    ）；然后把 <code>gpu_memory_utilization</code> 之内剩下的显存，<b>全部</b>切成固定大小的 KV
-                    block。块数一旦定下来，调度器就只能在这么多块里腾挪（Lab 03 的抢占就是块不够了）。
+                    At startup vLLM does three things. It loads the weights. It runs one forward pass of the largest size on dummy data to measure the
+                    activation peak (<code>determine_available_memory()</code>). Then it cuts <b>all</b> the memory left under{' '}
+                    <code>gpu_memory_utilization</code> into fixed-size KV blocks. Once the number of blocks is set, the scheduler has to fit
+                    everything into those blocks (the preemption in Lab 03 is what happens when they run out).
                 </>
             }
         >
             <Card
-                title="选模型、选显卡，看账本"
+                title="Pick a model and a GPU, then read the ledger"
                 tools={
                     <Segmented
-                        label="显卡"
+                        label="GPU"
                         value={s.gpu}
                         onChange={(v) => set({ gpu: v })}
-                        options={GPUS.map((g) => ({ id: g.id, label: g.name.replace('（本机）', '') }))}
+                        options={GPUS.map((g) => ({ id: g.id, label: g.name.replace(' (this Mac)', '') }))}
                     />
                 }
             >
                 <div className="range-row">
-                    <span className="sub">模型</span>
-                    <select value={s.model} onChange={(e) => set({ model: e.target.value })} aria-label="模型">
+                    <span className="sub">model</span>
+                    <select value={s.model} onChange={(e) => set({ model: e.target.value })} aria-label="Model">
                         {data.models.map((m) => (
                             <option key={m.name} value={m.name}>
                                 {short(m.name)} · {fmtParams(m.params)}
                             </option>
                         ))}
                     </select>
-                    <span className="sub">权重精度</span>
+                    <span className="sub">weights</span>
                     <Segmented
-                        label="权重精度"
+                        label="Weight precision"
                         value={s.wdt}
                         onChange={(v) => set({ wdt: v })}
                         options={DTYPES.map((t) => ({ id: t.id, label: t.label }))}
                     />
-                    <span className="sub">KV 精度</span>
+                    <span className="sub">KV cache</span>
                     <Segmented
-                        label="KV 精度"
+                        label="KV cache precision"
                         value={s.kvdt}
                         onChange={(v) => set({ kvdt: v })}
                         options={DTYPES.filter((t) => t.id !== 'int4').map((t) => ({ id: t.id, label: t.label }))}
                     />
                 </div>
-                <svg className="chart" viewBox={`0 0 ${W} 58`} role="img" aria-label="显存账本">
+                <svg className="chart" viewBox={`0 0 ${W} 58`} role="img" aria-label="GPU memory ledger">
                     {segs.map((sg) => {
                         const w = sg.v * sc;
                         const el = (
@@ -124,7 +125,13 @@ export function LedgerStep({ data, s, set }: { data: Lab02Data; s: LedgerState; 
                                     fill={`var(${sg.color})`}
                                     {...target(() => ({
                                         title: sg.label,
-                                        rows: [{ value: fmtBytes(sg.v), label: `${((sg.v / L.total) * 100).toFixed(0)}% 的显存`, color: sg.color }],
+                                        rows: [
+                                            {
+                                                value: fmtBytes(sg.v),
+                                                label: `${((sg.v / L.total) * 100).toFixed(0)}% of GPU memory`,
+                                                color: sg.color,
+                                            },
+                                        ],
                                     }))}
                                 />
                                 {w > 70 && (
@@ -146,7 +153,7 @@ export function LedgerStep({ data, s, set }: { data: Lab02Data; s: LedgerState; 
                         0
                     </text>
                     <text x={W - 1} y={52} textAnchor="end" className="tick">
-                        {L.g.name}：{fmtBytes(L.total)}
+                        {L.g.name}: {fmtBytes(L.total)}
                     </text>
                 </svg>
                 <Legend items={segs.map((sg) => ({ label: sg.label, color: sg.color }))} />
@@ -163,7 +170,7 @@ export function LedgerStep({ data, s, set }: { data: Lab02Data; s: LedgerState; 
                         style={{ flex: '0 1 160px' }}
                     />
                     <span className="mono">{s.util.toFixed(2)}</span>
-                    <span className="sub">激活等余量</span>
+                    <span className="sub">activation margin</span>
                     <input
                         type="range"
                         min={0.5}
@@ -171,11 +178,11 @@ export function LedgerStep({ data, s, set }: { data: Lab02Data; s: LedgerState; 
                         step={0.25}
                         value={s.reserve}
                         onChange={(e) => set({ reserve: +e.target.value })}
-                        aria-label="激活峰值余量 GiB"
+                        aria-label="Activation margin in GiB"
                         style={{ flex: '0 1 160px' }}
                     />
                     <span className="mono">{s.reserve.toFixed(2)} GiB</span>
-                    <span className="sub">平均每请求 token</span>
+                    <span className="sub">average tokens per request</span>
                     <input
                         type="range"
                         min={256}
@@ -183,7 +190,7 @@ export function LedgerStep({ data, s, set }: { data: Lab02Data; s: LedgerState; 
                         step={256}
                         value={s.ctx}
                         onChange={(e) => set({ ctx: +e.target.value })}
-                        aria-label="平均上下文长度"
+                        aria-label="Average context length"
                         style={{ flex: '0 1 160px' }}
                     />
                     <span className="mono">{fmtInt(s.ctx)}</span>
@@ -191,48 +198,50 @@ export function LedgerStep({ data, s, set }: { data: Lab02Data; s: LedgerState; 
                 {L.fits ? (
                     <div className="readout">
                         <Counter
-                            label="KV block 数"
+                            label="KV blocks"
                             value={fmtInt(L.blocks)}
                             note={
                                 <span className="note">
-                                    每块 {data.blockSize} token，跨全部 {L.m.layers} 层 {fmtBytes(L.perBlock)}
+                                    {data.blockSize} tokens per block, {fmtBytes(L.perBlock)} across all {L.m.layers} layers
                                 </span>
                             }
                         />
-                        <Counter label="能装下的 token 总数" value={fmtInt(L.tokens)} />
-                        <Counter label={`同时容纳 ${fmtInt(s.ctx)} token 的请求`} value={`${fmtInt(L.conc)} 个`} />
-                        <Counter label="每个 token 的 KV" value={fmtBytes(L.perToken)} />
+                        <Counter label="tokens that fit in total" value={fmtInt(L.tokens)} />
+                        <Counter label={`requests of ${fmtInt(s.ctx)} tokens at once`} value={fmtInt(L.conc)} />
+                        <Counter label="KV per token" value={fmtBytes(L.perToken)} />
                     </div>
                 ) : (
                     <p className="bad-note">
-                        放不下：权重 {fmtBytes(L.weights)} + 余量 {fmtBytes(L.reserve)} 已经超过 {fmtBytes(L.budget)}。vLLM
-                        启动时会直接报错（没有显存留给 KV cache）。换大卡、量化权重，或者用张量并行把权重切到多张卡上。
+                        It does not fit: the weights ({fmtBytes(L.weights)}) plus the margin ({fmtBytes(L.reserve)}) are already more than{' '}
+                        {fmtBytes(L.budget)}. vLLM fails at startup because no memory is left for the KV cache. Use a bigger GPU, quantize the
+                        weights, or split them across GPUs with tensor parallelism.
                     </p>
                 )}
                 {L.fits && L.tokens < L.m.ctx && (
                     <p className="note">
-                        注意：这个配置下 KV 池装不下一个满长度（{fmtInt(L.m.ctx)} token）的请求。vLLM 启动时会检查并报错，提示把{' '}
-                        <code>--max-model-len</code> 调小到它估算的上限。
+                        Note: with this setup the KV pool cannot hold one request of full length ({fmtInt(L.m.ctx)} tokens). vLLM checks this at
+                        startup and fails, and suggests a smaller <code>--max-model-len</code> that fits.
                     </p>
                 )}
             </Card>
             <Why>
-                <strong>为什么默认用满？</strong> KV 块越多，能同时跑的请求越多（吞吐），也越少抢占。所以 vLLM 默认{' '}
-                <code>gpu_memory_utilization</code> 是 0.92（开启可扩展 KV cache 时是 1.0，见 <code>vllm/config/cache.py:216</code>），并且
-                <b>启动就把块全部预留</b>，而不是用一点申请一点：运行中再向 CUDA 要显存既慢又可能失败。
+                <strong>Why use (almost) all the memory by default?</strong> More KV blocks means more requests at once (throughput) and fewer
+                preemptions. So the default <code>gpu_memory_utilization</code> is 0.92 (1.0 with the extensible KV cache, see{' '}
+                <code>vllm/config/cache.py:216</code>), and vLLM <b>reserves all the blocks at startup</b> instead of asking for memory bit by bit:
+                asking CUDA for memory while serving is slow and can fail.
                 {local && (
                     <>
                         {' '}
-                        <strong>对一下账：</strong>probe 让 vLLM 自己的规划器（<code>get_kv_cache_config_from_groups()</code>）给 {short(local.name)}{' '}
-                        分 16 GiB，得到 <b>{fmtInt(local.vllmBlocksFor16GiB!)}</b> 块；按上面的公式算：16 GiB ÷{' '}
+                        <strong>Check the math:</strong> the probe asked vLLM's own planner (<code>get_kv_cache_config_from_groups()</code>) to give
+                        16 GiB to {short(local.name)} and got <b>{fmtInt(local.vllmBlocksFor16GiB!)}</b> blocks. The formula above gives 16 GiB ÷{' '}
                         {fmtBytes(local.kvBytesPerToken * data.blockSize)} ={' '}
-                        {fmtInt(Math.floor((16 * GIB) / (local.kvBytesPerToken * data.blockSize)))} 块。
+                        {fmtInt(Math.floor((16 * GIB) / (local.kvBytesPerToken * data.blockSize)))} blocks.
                     </>
                 )}
             </Why>
             <Takeaway>
-                一句话：<b>KV 池大小 = 显存 × 利用率 − 权重 − 激活峰值</b>。权重越小（量化、并行切分）、KV 越省（GQA、fp8
-                KV），池子就越大，能并发的请求就越多。
+                In one line: <b>KV pool = GPU memory × utilization − weights − activation peak</b>. Smaller weights (quantization, splitting across
+                GPUs) and lighter KV (GQA, fp8 KV) give a bigger pool, and a bigger pool lets more requests run at once.
             </Takeaway>
         </Section>
     );

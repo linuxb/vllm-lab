@@ -12,7 +12,7 @@ export function SourceBadge({ section }: { section: string }) {
     const mine = meta.measured.includes(section);
     return (
         <span className={`badge${mine ? ' run' : ''}`}>
-            {mine ? `你的运行 · ${meta.machine ?? ''}` : `参考运行 · ${meta.referenceMachine ?? ''}`}
+            {mine ? `your run · ${meta.machine ?? ''}` : `reference · ${meta.referenceMachine ?? ''}`}
         </span>
     );
 }
@@ -48,7 +48,7 @@ export function Card(props: { title?: ReactNode; tools?: ReactNode; table?: Tabl
                         {tools}
                         {table && (
                             <button className="ghost small" type="button" onClick={() => setShowTable((s) => !s)}>
-                                {showTable ? '收起表格' : '查看表格'}
+                                {showTable ? 'Hide table' : 'Show table'}
                             </button>
                         )}
                     </div>

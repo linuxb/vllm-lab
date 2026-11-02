@@ -1,38 +1,46 @@
-# 运行环境与算力建议
+# Environment and compute plan
 
-## 现在：Apple M2 Max（64 GB）就够
+## Now: an Apple M2 Max (64 GB) is enough
 
-这套 lab 的 probe 不加载模型权重，只驱动 vLLM 的纯 Python 部分：`Scheduler`、`KVCacheManager` / `BlockPool`、tokenizer、各种 config 和 KV 规划函数。
-它们是确定性的，在 CPU 上一步只要几毫秒，断点随便打，比在 GPU 上更好观察。
+The probes in this lab do not load model weights. They only drive the plain-Python parts of vLLM: `Scheduler`, `KVCacheManager` / `BlockPool`,
+the tokenizer, the config classes and the KV planning functions. These always do the same thing for the same input, and on a CPU one step
+takes a few milliseconds, so you can set breakpoints anywhere. That makes them even easier to watch than on a GPU.
 
-前提（`./lab env` 会逐项检查）：
+What you need (`./lab env` checks each item):
 
-- 上一层目录是 vLLM 源码，`.venv` 里 editable 安装了 vLLM（Python 3.12，按 `../AGENTS.md` 用 `uv`）；
-- HF 缓存里有 `facebook/opt-125m`（config + tokenizer）、`Qwen/Qwen3-0.6B`、`Qwen/Qwen1.5-7B`（只要 config）：probe 用 `HF_HUB_OFFLINE=1` 运行；
-- Node.js ≥ 20（交互页面）。
+- the vLLM source one folder up, with vLLM installed in editable mode in its `.venv` (Python 3.12, set up with `uv` as `../AGENTS.md` says);
+- these models in the HF cache: `facebook/opt-125m` (config + tokenizer), `Qwen/Qwen3-0.6B` and `Qwen/Qwen1.5-7B` (config only). The probes
+  run with `HF_HUB_OFFLINE=1`;
+- Node.js 20 or newer (for the interactive pages).
 
-已知限制：源码树里的 `vllm/_C.abi3.so` 等原生库是之前在 Linux VM 里编译的，macOS 上加载不了。调度器 / KV cache 的 Python 代码和单测不受影响，但本机跑不了真正的模型服务（`vllm serve`）。
+Known limit: the native libraries in the source tree (`vllm/_C.abi3.so` and others) were built earlier inside a Linux VM, so macOS cannot load
+them. The Python code and unit tests of the scheduler and KV cache work fine, but this Mac cannot run a real model server (`vllm serve`).
 
-| 部分 | 本机能做什么 |
+| Part | What this Mac can do |
 | --- | --- |
-| 第一部分 心智模型（Lab 01~03） | 全部 |
-| 第三部分 调度器深挖（Lab 07~08） | 全部：抢占、优先级、准入、投机解码的调度逻辑都是 CPU 上的 Python |
-| 第四部分 KV cache 深挖（Lab 09~10） | 大部分：hash 链、淘汰、混合模型的多组 KV 都能在 CPU 上驱动；KV 卸载的真实带宽要 GPU |
-| 第二部分 吞吐与延迟（Lab 04~06） | 只能做模型和估算；真实的 TTFT / TPOT / 吞吐、CUDA Graph、FlashAttention 需要 NVIDIA GPU |
+| Part 1, mental model (Labs 01–03) | everything |
+| Part 3, scheduler deep dive (Labs 07–08) | everything: preemption, priority, admission and the scheduling side of spec decoding are all Python on the CPU |
+| Part 4, KV cache deep dive (Labs 09–10) | most of it: hash chains, eviction and the KV groups of hybrid models all run on the CPU; the real bandwidth of KV offload needs a GPU |
+| Part 2, throughput and latency (Labs 04–06) | only models and estimates; real TTFT / TPOT / throughput, CUDA graphs and FlashAttention need an NVIDIA GPU |
 
-## 到第二部分：申请一台单卡 GPU 机器
+## For Part 2: get a machine with one GPU
 
-**建议：1 × NVIDIA L4 24GB（或 A10G 24GB），Ubuntu 22.04+，CUDA 12.x，磁盘 ≥ 100 GB。**
+**Suggestion: 1 × NVIDIA L4 24GB (or A10G 24GB), Ubuntu 22.04 or newer, CUDA 12.x, at least 100 GB of disk.**
 
-- 足够跑 Qwen3-0.6B ~ 8B（bf16 的 8B 模型权重约 15 GiB，剩下的给 KV）：`vllm serve` + `vllm bench serve` 量真实的 TTFT / TPOT / 吞吐曲线，`--profile` 看 CUDA Graph 与调度重叠；
-- 用预编译 wheel 安装（`VLLM_USE_PRECOMPILED=1 uv pip install -e .`），不用自己编 CUDA kernel；
-- 和本机的 lab 共用同一份 probe：在 GPU 机器上 clone vLLM 和本仓库，`./lab NN` 写出的 JSON 拷回本机即可在页面上对比。
+- It can run Qwen3-0.6B up to 8B (the bf16 weights of an 8B model take about 15 GiB; the rest goes to the KV cache). Use `vllm serve` plus
+  `vllm bench serve` to measure real TTFT / TPOT / throughput curves, and `--profile` to see CUDA graphs and how scheduling overlaps with compute.
+- Install with the precompiled wheel (`VLLM_USE_PRECOMPILED=1 uv pip install -e .`), so you do not have to build CUDA kernels yourself.
+- Use the same probes as on the Mac: clone vLLM and this repo on the GPU machine, and copy the JSON that `./lab NN` writes back to the Mac to
+  compare it on the pages.
 
-**可选：按小时租 1 × H100 80GB**，只在想看高带宽 / 高算力下的拐点、fp8 KV cache、FlashAttention 3 时用。
+**Optional: rent 1 × H100 80GB by the hour**, only when you want to see the turning points with high bandwidth and compute, an fp8 KV cache, or
+FlashAttention 3.
 
-**暂时不需要多卡。** 张量并行、流水并行、PD 分离（prefill / decode 分机器）放到最后，需要时再申请 2~4 卡的机器。
+**No multi-GPU yet.** Tensor parallelism, pipeline parallelism and splitting prefill and decode across machines come last; ask for a 2–4 GPU
+machine when you get there.
 
-## 两种常见问题
+## Two common problems
 
-- `import vllm` 时 Python 崩溃（macOS 弹窗）：检查 `uv pip list | grep -E "tvm|xgrammar"`，`apache-tvm-ffi` 要和 `requirements/cuda.txt` 的版本一致。
-- probe 很慢或卡住：确认 `HF_HUB_OFFLINE=1`（probe 默认设置），否则每次建 config 都会访问 HF Hub。
+- Python crashes on `import vllm` (a macOS crash dialog): run `uv pip list | grep -E "tvm|xgrammar"`; `apache-tvm-ffi` must match the version
+  in `requirements/cuda.txt`.
+- A probe is slow or hangs: make sure `HF_HUB_OFFLINE=1` is set (the probes set it by default). Without it, every config build calls the HF Hub.

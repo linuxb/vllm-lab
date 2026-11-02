@@ -3,7 +3,8 @@ import type { Trace } from '../../lib/trace.ts';
 export interface Piece {
     id: number;
     piece: string; // the vocabulary entry (byte-level BPE: Ġ = a leading space)
-    text: string; // what decode([id]) prints
+    text: string; // what decode([id]) prints (U+FFFD when the token is only part of a character)
+    bytes: number[]; // the raw bytes this token stands for
 }
 
 export interface Lab01Data {
