@@ -46,7 +46,7 @@ def machine() -> dict:
     }
 
 
-def parse_args(description: str, add_args=None) -> argparse.Namespace:
+def parse_args(description: str | None, add_args=None) -> argparse.Namespace:
     p = argparse.ArgumentParser(description=description)
     p.add_argument("--json", type=Path, help="write the measurements here (the page reads build/labNN.json)")
     if add_args:

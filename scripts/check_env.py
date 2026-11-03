@@ -24,7 +24,7 @@ def check(label: str, fn) -> None:
 def vllm_import() -> str:
     import vllm
 
-    return f"{Path(vllm.__file__).parent.parent} (expected {VLLM_ROOT})"
+    return f"{Path(vllm.__path__[0]).parent} (expected {VLLM_ROOT})"
 
 
 def hf_configs() -> str:

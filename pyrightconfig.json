@@ -1,0 +1,7 @@
+{
+  "include": ["labs", "scripts"],
+  "extraPaths": ["labs/common", ".."],
+  "venvPath": "..",
+  "venv": ".venv",
+  "typeCheckingMode": "basic"
+}
