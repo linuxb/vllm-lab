@@ -25,7 +25,7 @@ them. The Python code and unit tests of the scheduler and KV cache work fine, bu
 
 ## For Part 2: get a machine with one GPU
 
-**Suggestion: 1 × NVIDIA L4 24GB (or A10G 24GB), Ubuntu 22.04 or newer, CUDA 12.x, at least 100 GB of disk.**
+**Suggestion: 1 × NVIDIA L4 24GB (or A10G 24GB), Ubuntu 22.04 or newer, a CUDA Toolkit matching the pinned vLLM build (CUDA 13.0 for the currently tested commit), at least 100 GB of disk.**
 
 - It can run Qwen3-0.6B up to 8B (the bf16 weights of an 8B model take about 15 GiB; the rest goes to the KV cache). Use `vllm serve` plus
   `vllm bench serve` to measure real TTFT / TPOT / throughput curves, and `--profile` to see CUDA graphs and how scheduling overlaps with compute.
@@ -38,6 +38,44 @@ FlashAttention 3.
 
 **No multi-GPU yet.** Tensor parallelism, pipeline parallelism and splitting prefill and decode across machines come last; ask for a 2–4 GPU
 machine when you get there.
+
+## Local editing and WebUI, remote GPU execution
+
+Keep this checkout and the WebUI on the Mac. ECS is an execution mirror, not the source of truth. Start `./lab serve --ecs` to make the local page's
+**Run on ECS** button sync code, run the probe remotely and show returned JSON. Plain `./lab serve` keeps the existing local execution mode.
+
+```bash
+./lab gpu target INSTANCE_ID cn-guangzhou   # choose a newly created replacement; does not create/start it
+./lab gpu inspect                         # check status and disk retention
+./lab gpu ssh-config                      # after binding the dedicated key: pin host key, enable SSH/rsync transport
+./lab gpu bootstrap                       # upload local source and install the exact commit's precompiled GPU build
+./lab gpu status                          # installation log; repeat until BOOTSTRAP_EXIT=0
+./lab gpu verify                          # offline GPU/dummy-weight execution, real Lab03, JSON return, dependency records
+./lab gpu model                           # optional: download pretrained Qwen3-0.6B from official ModelScope
+./lab gpu model-status                    # wait for MODEL_EXIT=0
+./lab gpu verify --real-model             # optional pretrained inference validation
+./lab gpu run 03                          # sync, run on ECS, fetch lab03.json to local build/
+./lab serve --ecs                         # local WebUI; its Run button executes on ECS
+./lab gpu install-skill                   # install/update the discoverable Codex skill
+```
+
+For a region with reliable official-source access, select `./lab gpu target INSTANCE_ID REGION --wheel-download ecs` to use four parallel download ranges on ECS. The default `relay` mode reuses verified Mac wheel caches. Inspect public bandwidth before a large download: the Seoul replacement improved from about 1.29MB/s to 12.82MB/s after an explicitly approved change from 2Mbps to 100Mbps while retaining traffic-based billing. Network settings are never changed by bootstrap.
+
+Authentication is the local Workbench profile `vllm-lab`; credentials are never copied to ECS or committed. Target settings live in ignored
+`.gpu-target.json`. The helper includes uncommitted, nonignored source changes and the nested Lab repo, and excludes local virtualenvs, native
+libraries, models and caches. Remote environments live under `/root/vllm-lab` by default. Python changes can be synced; C++/CUDA changes still
+need a native rebuild. If source files are deleted, choose a fresh `--remote-root` and bootstrap, so stale Python modules cannot survive.
+
+Installation writes a source manifest, wheel metadata, resolved requirements and logs on ECS. Copy the resolved environment record and completed
+results back to the Mac before stopping. For a reclaimed instance, change the target and bootstrap again; a surviving disk can also be reattached
+or used to make a recovery image. The helper never creates a billed ECS automatically.
+
+Use `./lab gpu stop --confirm-instance INSTANCE_ID` only when ready to stop: it calls ECS **StopCharging**, then checks both `Stopped` and
+`StopCharging`. Cloud disks, snapshots and retained EIPs can still cost money. Stop/start preserves disk-installed environments when disks survive,
+but a Terminate-mode spot instance can still be reclaimed later. Turn off **Delete with instance** for disks you want to retain, accepting continued
+disk charges. Restarting also requires available GPU inventory.
+
+The [GPU runner skill](../skills/vllm-gpu-lab/SKILL.md) documents replacement recovery and cloud-side one-time economical stops.
 
 ## Two common problems
 

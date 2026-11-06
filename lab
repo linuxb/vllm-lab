@@ -8,6 +8,7 @@
 #   ./lab serve [PORT]          interactive pages on http://127.0.0.1:PORT/ (default 8766)
 #   ./lab reference 03          refresh lab 03's committed reference trace (labs/lab03_*/reference.json)
 #   ./lab fmt [--check]         format the web code (Prettier) and the Python (ruff)
+#   ./lab gpu <command>        sync / run on ECS / fetch results; WebUI remains local
 #
 # VLLM_SRC=/path/to/vllm points every probe at another checkout (e.g. a PR worktree);
 # the Python interpreter is always $VLLM_ROOT/.venv/bin/python (override with VLAB_PYTHON).
@@ -46,6 +47,10 @@ run_probe() {
 }
 
 case "${1:-}" in
+    gpu)
+        shift
+        exec "$PY" "$ROOT/skills/vllm-gpu-lab/scripts/gpu_lab.py" --repo "$VLLM_ROOT" "$@"
+        ;;
     env)
         echo "vLLM checkout"
         printf '  %-8s %s\n' root "$VLLM_ROOT"
@@ -64,6 +69,9 @@ case "${1:-}" in
     [0-9][0-9])
         id="$1"
         shift
+        if [[ "${VLAB_RUN_TARGET:-local}" == ecs ]]; then
+            exec "$PY" "$ROOT/skills/vllm-gpu-lab/scripts/gpu_lab.py" --repo "$VLLM_ROOT" run "$id" "$@"
+        fi
         run_probe "$id" "$BUILD/lab$id.json" "$@"
         ;;
     reference)
@@ -93,13 +101,28 @@ case "${1:-}" in
         ;;
     serve)
         shift
+        if [[ "${1:-}" == --ecs ]]; then
+            export VLAB_RUN_TARGET=ecs
+            shift
+        fi
         command -v npm >/dev/null || {
             echo "./lab serve needs Node.js >= 20 (https://nodejs.org)" >&2
             exit 1
         }
+        lab_node="${VLAB_NODE_BIN:-$(command -v node)}"
+        lab_node_check='const [a,b]=process.versions.node.split(".").map(Number);process.exit(a>22||(a===22&&b>=12)||(a===20&&b>=19)?0:1)'
+        if ! "$lab_node" -e "$lab_node_check" 2>/dev/null; then
+            for lab_node_candidate in "$HOME"/.nvm/versions/node/*/bin/node /opt/homebrew/bin/node; do
+                if [[ -x "$lab_node_candidate" ]] && "$lab_node_candidate" -e "$lab_node_check" 2>/dev/null; then
+                    lab_node="$lab_node_candidate"
+                fi
+            done
+        fi
+        "$lab_node" -e "$lab_node_check" || { echo 'Lab WebUI needs Node >=20.19 or >=22.12; set VLAB_NODE_BIN to a supported binary.' >&2; exit 1; }
+        export PATH="$(dirname "$lab_node"):$PATH"
         cd "$ROOT/web"
         [[ -d node_modules ]] || npm install
-        exec npx tsx server/index.ts "$@"
+        exec "$lab_node" --import tsx server/index.ts "$@"
         ;;
     *) usage ;;
 esac

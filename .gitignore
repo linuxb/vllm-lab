@@ -3,6 +3,9 @@ __pycache__/
 .pytest_cache/
 .ipynb_checkpoints/
 .venv/
+.gpu-target.json
+.gpu-ssh.json
+.gpu-known-hosts
 .DS_Store
 
 # Local code-intelligence index (codegraph init)

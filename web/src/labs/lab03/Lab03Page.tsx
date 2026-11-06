@@ -6,6 +6,7 @@ import { PlayerStep } from './PlayerStep.tsx';
 import type { Lab03Data } from './types.ts';
 
 const NAV = [
+    { href: '#execution', label: 'Your run' },
     { href: '#idea', label: 'Mental model' },
     { href: '#player', label: '1 Replay' },
     { href: '#knobs', label: '2 Knobs & source' },
@@ -63,9 +64,80 @@ export default function Lab03Page() {
             }
             nav={NAV}
             res={res}
-            chips={['No GPU needed: the probe fakes the model output', `${d.continuous.config.blockSize} tokens per block`]}
+            chips={[
+                d.machine?.ecs ? `ECS · ${d.machine.ecs.region}` : 'Scheduler probe · CPU',
+                d.gpu_check ? `${d.gpu_check.gpu} · CUDA verified` : 'The scheduler probe uses synthetic model output',
+                `${d.continuous.config.blockSize} tokens per block`,
+            ]}
             onReload={reload}
         >
+            {d.machine?.ecs && (
+                <Section
+                    id="execution"
+                    step="Your ECS run"
+                    title="Results from your GPU instance"
+                    lead="The replay below uses the real Scheduler on the ECS CPU with synthetic model output. The separate CUDA check runs vLLM generation on its GPU."
+                >
+                    <div className="grid2">
+                        <Card title="Lab03 scheduler trace">
+                            <p>
+                                <strong>{d.machine.ecs.region}</strong> · <code>{d.machine.ecs.instance_id}</code>
+                            </p>
+                            <p className="muted">
+                                Source commit: <code>{d.machine.ecs.source_commit.slice(0, 12)}</code>
+                            </p>
+                            <table>
+                                <tbody>
+                                    {(['continuous', 'chunked', 'preempt', 'prefix'] as const).map((key) => (
+                                        <tr key={key}>
+                                            <td>{key}</td>
+                                            <td>{d[key].steps.length} scheduler steps</td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </Card>
+                        <Card title={d.gpu_check ? `${d.gpu_check.gpu} · CUDA generation passed` : 'CUDA generation check'}>
+                            {d.gpu_check ? (
+                                <>
+                                    <p>
+                                        <strong>{d.gpu_check.tokens} tokens generated on GPU</strong> · {d.gpu_check.model}
+                                    </p>
+                                    <p className="muted">Verified {new Date(d.gpu_check.verified_at).toLocaleString()}</p>
+                                    <table>
+                                        <tbody>
+                                            <tr>
+                                                <td>Runtime</td>
+                                                <td>
+                                                    PyTorch {d.gpu_check.torch} · CUDA {d.gpu_check.cuda}
+                                                </td>
+                                            </tr>
+                                            <tr>
+                                                <td>vLLM</td>
+                                                <td>{d.gpu_check.vllm_version}</td>
+                                            </tr>
+                                            <tr>
+                                                <td>Weights</td>
+                                                <td>{d.gpu_check.weights}</td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                    <p className="muted">
+                                        {d.gpu_check.weights.startsWith('dummy')
+                                            ? 'Synthetic weights validate CUDA execution; generated text does not measure model quality.'
+                                            : 'Generation uses pretrained weights.'}
+                                    </p>
+                                    <pre className="runlog">{d.gpu_check.text}</pre>
+                                </>
+                            ) : (
+                                <p>
+                                    No matching GPU check is saved for this instance. Run <code>./lab gpu verify</code>, then refresh.
+                                </p>
+                            )}
+                        </Card>
+                    </div>
+                </Section>
+            )}
             <IdeaStep />
             <PlayerStep data={d} />
             <Section

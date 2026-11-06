@@ -14,9 +14,11 @@ the vLLM source one folder up (Scheduler, KVCacheManager, tokenizer, config) wit
 ```bash
 ./lab env        # check the vLLM checkout, .venv, HF cache, node/npm
 ./lab serve      # interactive pages: http://127.0.0.1:8766/
+./lab serve --ecs # local pages whose Run button executes probes on the configured ECS
 ./lab list       # list the labs
 ./lab 03         # rerun the probe of lab 03 here; the page switches to your data
 ./lab reference 03               # refresh the reference data of lab 03 that is committed in this repo
+./lab gpu run 03                 # sync source, run on ECS, pull JSON back for the local page
 VLLM_SRC=/path/to/vllm ./lab 03  # run against another vLLM checkout (for example the worktree of a PR)
 ```
 
@@ -41,6 +43,8 @@ page, or run `./lab NN`, it shows your own data (`build/labNN.json`).
 
 See [docs/environment.md](docs/environment.md) for the compute plan: Labs 01–03 and 07–09 run on this Mac; for Part 2, get a machine with one
 L4 or A10G (24GB) GPU.
+
+The [GPU runner skill](skills/vllm-gpu-lab/SKILL.md) keeps source editing and this WebUI local, and rebuilds a replaceable ECS execution environment.
 
 ## What a lab looks like
 

@@ -3,7 +3,25 @@ import type { Trace } from '../../lib/trace.ts';
 export type ScenarioId = 'continuous' | 'chunked' | 'preempt' | 'prefix';
 
 export interface Lab03Data {
-    machine?: { summary?: string; cpu?: string; vllm?: string };
+    machine?: {
+        summary?: string;
+        cpu?: string;
+        vllm?: string;
+        ecs?: { instance_id: string; region: string; source_commit: string };
+    };
+    gpu_check?: {
+        instance_id: string;
+        region: string;
+        verified_at: string;
+        model: string;
+        weights: string;
+        gpu: string;
+        torch: string;
+        cuda: string;
+        vllm_version: string;
+        tokens: number;
+        text: string;
+    };
     continuous: Trace;
     chunked: Trace;
     preempt: Trace;

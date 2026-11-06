@@ -37,6 +37,10 @@ function localOnly(req: Request, res: Response, next: NextFunction) {
 }
 app.use('/api', localOnly);
 
+app.get('/api/runner', (_req, res) => {
+    res.json({ target: process.env.VLAB_RUN_TARGET === 'ecs' ? 'ecs' : 'local' });
+});
+
 app.get('/api/labs', (_req, res) => {
     res.json(listLabs().map(({ id, title, blurb, measuredAt }) => ({ id, title, blurb, measuredAt })));
 });

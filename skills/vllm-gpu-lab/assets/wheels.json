@@ -1,0 +1,23 @@
+{
+  "source_commit": "f9db1756e9e6809b209bb906c950ac577fdef90f",
+  "wheels": [
+    {
+      "filename": "vllm-0.33.0rc1.dev499+gf9db1756e-cp38-abi3-manylinux_2_28_x86_64.whl",
+      "url": "https://wheels.vllm.ai/f9db1756e9e6809b209bb906c950ac577fdef90f/vllm-0.33.0rc1.dev499%2Bgf9db1756e-cp38-abi3-manylinux_2_28_x86_64.whl",
+      "sha256": "eaacf57c43edbe800a69b317bb690c963c98ffe55e085cd62252d5958d016e72",
+      "bytes": 346297258
+    },
+    {
+      "filename": "torch-2.14.0+cu130-cp312-cp312-manylinux_2_28_x86_64.whl",
+      "url": "https://download-r2.pytorch.org/whl/cu130/torch-2.14.0%2Bcu130-cp312-cp312-manylinux_2_28_x86_64.whl",
+      "sha256": "9c5693d3ca91743202034094ad3b3df20b5eb1373d5e0bc8a5d976be12c35302",
+      "bytes": 554622961
+    },
+    {
+      "filename": "triton-3.8.0-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
+      "url": "https://files.pythonhosted.org/packages/c1/09/b7012e5bfae67640f268aa584caa80fe1674f6b0da949046b679972c33e3/triton-3.8.0-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
+      "sha256": "e91ffa46d095b252248297292dd22bcbacd53a125a0c2eefbbbf74925a320bc3",
+      "bytes": 247972921
+    }
+  ]
+}
