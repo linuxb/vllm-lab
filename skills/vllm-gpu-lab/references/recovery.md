@@ -1,87 +1,88 @@
-# Fresh ECS and acceptance
+# GPU runner runbook
 
-Run commands on the Mac from the local `lab/` directory. Do not move the source of truth or serve the WebUI on ECS.
+Read this when you build a new ECS runner, bring a stopped one back, or a step fails. It answers three questions: which commands to
+run, how to tell the runner works, and how to fix the failures already understood. It is not a history: run evidence lives in the ignored
+`lab/build/ecs/`, and what changed lives in git. When you understand a new failure, add or update one row of the table below.
+
+Run every command on the Mac, from `lab/`. The Mac keeps the source and the WebUI; ECS only executes.
+
+## Known-good baseline
+
+- Alibaba Cloud Ubuntu 24.04 GPU image with the NVIDIA driver (580.126.09) and CUDA Toolkit 13.0 preinstalled; one full A10 24GB; x86_64;
+  a cloud system disk of at least 100 GB.
+- Python environment: Torch 2.14.0+cu130, the precompiled vLLM wheel of the local commit (`assets/wheels.json`), the resolved
+  dependencies in `assets/requirements.lock`. Remote paths are absolute under `/root/vllm-lab`.
+- The user gives the instance ID and region for each session, and they can change. `./lab gpu target ID REGION` stores them in ignored
+  `lab/.gpu-target.json` (the pinned SSH route goes to `.gpu-ssh.json` and `.gpu-known-hosts`). Never write a concrete instance ID or
+  region into docs, code, committed data or notes; a region you did not query proves nothing about an instance.
+
+## Bring back a stopped runner
 
 ```bash
-./lab gpu target NEW_INSTANCE_ID ap-northeast-2
-./lab gpu inspect
-./lab gpu ssh-config                 # preferred for commands and bulk files; dedicated key must already be bound
-# Only for the known Workbench SSH-service detection failure:
-./lab gpu repair-login
-./lab gpu bootstrap
-./lab gpu status
-# Wait for BOOTSTRAP_EXIT=0 before acceptance:
-./lab gpu verify
-./lab serve --ecs
-./lab gpu install-skill
+./lab gpu target ID REGION              # when the user names an instance other than the stored one
+./lab gpu inspect                       # the right instance, and its status
+./lab gpu start --confirm-instance ID   # billed: needs the user's go-ahead every time
+./lab gpu verify                        # reuses the installed environment; no bootstrap
+./lab gpu run NN                        # or ./lab reference NN --ecs
+./lab gpu stop --confirm-instance ID    # pull results first; verifies Stopped + StopCharging
 ```
 
-`bootstrap` is detached from the Mac connection. Poll status with bounded waits and inspect errors before retrying. Its Linux `flock` releases on process death/reboot; it must not require deletion of stale locks after reclamation. Compatibility handling archives a legacy lock directory only after verifying the corresponding bootstrap process is absent. Source sync is refused while installation is running to avoid overwriting an executing shell script. Source deletion requires a fresh remote root; C++/CUDA edits require an actual native build, not the original precompiled wheel.
+A different instance also needs `ssh-config`, and `bootstrap` unless its disk already holds the environment; `verify` tells you which.
 
-After a normal economical stop and subsequent start, `inspect`, `status`, and `verify` should reuse disk-installed packages/caches. If bootstrap was interrupted, rerun it; the Python venv and uv cache survive on the disk. Do not remove the uv cache to retry. For a replacement without the disk, bootstrap downloads packages again; fast acceptance itself needs only small cached configs/tokenizer and dummy weights. Network download time is not a guarantee of fast provisioning. A custom image or reusing a retained disk can reduce future downloads, but creating snapshots/images or billed ECS needs its own authorization.
+## Build a new or replacement runner
 
-For a reclaimed instance with a retained disk, inspect the disk and its existing partitions before attaching/mounting it; do not format it. The venv and editable install use absolute paths under `/root/vllm-lab`. Reusing its environment on another compatible Ubuntu x86_64 instance requires preserving that path (for example through a correctly placed bind mount), not merely copying the directory elsewhere. Re-check driver/CUDA compatibility and run acceptance again. Let the user select/authorize the actual disk and replacement before performing disk operations.
+```bash
+./lab gpu target ID REGION             # the ones the user gave; local config only, creates nothing
+./lab gpu inspect                       # also shows disk DeleteWithInstance
+./lab gpu ssh-config                    # the dedicated key must already be bound to the instance
+./lab gpu repair-login                  # only for the Workbench login failure in the table
+./lab gpu bootstrap                     # detached on ECS; survives a dropped connection
+./lab gpu status                        # poll with pauses until BOOTSTRAP_EXIT=0
+./lab gpu verify
+./lab serve --ecs                       # the page's Run button now runs on ECS
+```
+
+`bootstrap` uploads the local source (uncommitted edits included), seeds the model configs and tokenizers from the Mac, and installs
+the pinned wheels. It is safe to rerun after an interruption: the venv and the uv cache stay on the disk, so never delete the cache to
+retry. `sync` refuses deleted source files; after a deletion, pick a fresh `--remote-root` and bootstrap again. C++/CUDA edits need a
+native build; the precompiled wheel does not contain them.
 
 ## Acceptance levels
 
-1. **Cloud/login:** right instance/region, Running, cloud-assistant heartbeat, Workbench command succeeds.
-2. **Hardware:** `nvidia-smi`, driver, CUDA Toolkit path and available disk are checked. `nvidia-smi`'s CUDA version is the driver's supported version, not proof that `nvcc` is on PATH.
-3. **Packages:** bootstrap exit 0, matching source/wheel commit, `torch.cuda.is_available()`, native vLLM imports, versions and resolved dependency record.
-4. **Fast GPU execution:** `LLM` generates token IDs using OPT-125m dummy weights on CUDA, eager execution. No language-quality claim.
-5. **Lab round-trip:** Lab03 drives the actual Scheduler, returned JSON contains instance/source provenance and is written to local `lab/build/lab03.json`. The local WebUI reads it; starting `./lab serve --ecs` shows Run on ECS and routes the local run request remotely. Plain serve keeps Mac execution.
-6. **Optional pretrained inference:** completed ModelScope download, model hashes, Qwen3-0.6B pretrained generation. This is additional to environment acceptance.
-7. **Cost control:** economical stop accepted and subsequently verified as BOTH Stopped and StopCharging. A scheduled job in Waiting is not a stopped instance.
+A higher level never passes just because a lower one did.
 
-Do not report a higher level as passed because a lower level passed. Keep raw logs under ignored `lab/build/ecs/`; use `records` to retain them locally. Dependencies are frozen only after successful installation. Never manufacture a lockfile from an incomplete environment.
+1. **Cloud:** the right instance and region, Running, a Workbench or SSH command succeeds.
+2. **Hardware:** `nvidia-smi` sees the A10. Its "CUDA Version" is what the driver supports, not proof that `nvcc` is on PATH.
+3. **Packages:** bootstrap exit 0, source and wheel at the same commit, `torch.cuda.is_available()`, native vLLM imports.
+4. **GPU execution:** `verify` generates tokens through the public `LLM` with OPT-125m dummy weights. This says nothing about model quality.
+5. **Lab round trip:** a lab runs on ECS and its JSON comes back to `lab/build/` with instance and source provenance.
+6. **Pretrained model (optional):** `model` finishes, hashes match, `verify --real-model` passes.
+7. **Cost:** after `stop`, both `Status=Stopped` and `StoppedMode=StopCharging`. A scheduled stop that is still waiting is not a stop.
 
-`diagnostics` can save available evidence even during an incomplete setup. Its capture.json states whether installation was running; an old bootstrap.exit file alone does not describe the current attempt. Do not overwrite an executing bootstrap script by syncing source. After a hard interruption, the current flock-based script is restartable; legacy lock directories are archived only after the old process is confirmed absent.
+## Known failures
 
-## Observed on 2026-11-04–05
+| Symptom | Cause | Fix |
+| --- | --- | --- |
+| Workbench login fails with `Neither ssh.service nor sshd.service found` | socket activation left `ssh.service` disabled; `/run/sshd` missing | `./lab gpu repair-login` (creates `/run/sshd`, enables and starts the existing service) |
+| Workbench `upload`/`download` prints plain text despite `--output json` | Workbench 1.0.4 behaviour | accept the transfer, check the SHA256 yourself; `exec` JSON uses `stdout`/`stderr`/`exit_code` |
+| Parallel Workbench calls close the connection, or time out with exit 0 | Workbench limits | use the pinned SSH route; never retry a billed or mutating command automatically |
+| `ssh` exits 255 "server not responding" mid-run; the cloud API fails at the same moment | the Mac's network dropped; a remote command tied to the SSH session does not outlive it | check the remote first; for long runs start the lab detached on ECS (`setsid nohup … ./lab NN`), wait for its exit file, then `./lab gpu fetch NN` |
+| Hugging Face times out from ECS | blocked or slow route | probes run offline: `./lab gpu seed-cache` copies configs and tokenizers from the Mac; add a new model to its list first |
+| ModelScope download resets (curl 56) | CDN drops long transfers | keep the `.part` files, retry within the script's bound; pretrained acceptance stays open until it completes |
+| International wheel downloads crawl | public output bandwidth below 10 Mbps also caps input (2 Mbps once gave ~1.3 MB/s, 100 Mbps ~12.8 MB/s) | inspect bandwidth before blaming the region; raising it is billed and needs the user's approval; or relay from the Mac cache (`target --wheel-download relay`) |
+| Torch cu132 lands in the build environment | pip build isolation picks the newest Torch | already fixed in `bootstrap.sh`: cu130 Torch and build deps first, then editable vLLM with `--no-deps --no-build-isolation` |
+| Bootstrap fails on missing `requirements/build/` | an old exclusion rule dropped every `build` directory | fixed; the source snapshot asserts the build inputs are present |
+| `nvcc` not found although toolkits exist | `/usr/local/cuda-13.0/bin` not on PATH | `env.sh` (written by bootstrap) sets PATH; source it in remote commands |
+| `./lab serve` fails in Vite | the shell picked Node 18 | the launcher picks a supported Node; set `VLAB_NODE_BIN` if none is found |
+| First sampling run pauses about 75 s | FlashInfer JIT compiles its sampling kernels once | expected; later runs are fast |
+| `Frozen wheel manifest belongs to another source commit` | the local vLLM commit moved | refresh `assets/wheels.json` for the new commit, then bootstrap |
 
-- Local vLLM commit: `f9db1756e9e6809b209bb906c950ac577fdef90f`; exact cu130 x86_64 wheel metadata exists, version `0.33.0rc1.dev499+gf9db1756e`.
-- First GPU: gn7i-c32g1.8xlarge, A10 23028 MiB, Ubuntu 24.04.4, NVIDIA driver 580.126.09; Toolkit 12.8 and 13.0 exist under `/usr/local`, but PATH initially lacked nvcc. Git/GCC/CMake existed; uv did not.
-- Workbench 1.0.4 `upload`/`download` can return plain text despite `--output json`. Accept successful transfers and independently verify uploaded archives using SHA256. `exec` JSON used `stdout`, `stderr`, `exit_code`; older docs use `output`.
-- Workbench login failed in ACS-ECS-EnableSshPublicKey-linux.sh with `Neither ssh.service nor sshd.service found`. OpenSSH was installed, but socket activation left ssh.service disabled; `/run/sshd` was absent. Creating that runtime directory and enabling/starting ssh.service fixed login. No SSH restart or password-authentication change was needed.
-- PyPI official torch index took over 12 seconds and timed out mid-response; the Alibaba PyPI mirror responded in about 0.1 seconds. Initial dependency downloads were still slow and large after switching; keep cache and logs, and do not promise a fixed completion time.
-- The isolated build environment actually selected Torch **2.14.0+cu132** even though the intended runtime/wheel is cu130. Two Torch temporary directories included an earlier interrupted attempt; their presence alone was not proof of simultaneous duplicate download. The corrected recipe installs explicit cu130 Torch and build dependencies first, then editable vLLM with no build isolation. Runtime cu130 libraries can still need fresh downloads even when cu132 variants were cached.
-- Mac range download of the official Linux cu130 Torch measured about 3.2MB/s. Torch wheel (529MiB) was downloaded, matched publisher SHA256 `9c5693d3ca91743202034094ad3b3df20b5eb1373d5e0bc8a5d976be12c35302`, and reached ECS with the same hash. Exact vLLM wheel (330MiB) was also relayed and reassembled with SHA256 `eaacf57c43edbe800a69b317bb690c963c98ffe55e085cd62252d5958d016e72`. The latter is a measured transfer hash, not a separate publisher signature.
-- The initial source exclusion rule incorrectly dropped every directory named build, including `requirements/build/`. It was corrected to exclude generated build paths only, and source snapshots now assert that required build inputs are included before upload.
-- Direct SSH key login and rsync transfer succeeded after pinning the Ed25519 host key read through Workbench. Prefer SSH for commands and rsync for bulk transfer when a public SSH route is available. Parallel Workbench checks later returned connection-closed errors and one timed out despite exit_code=0; the final SSH execution route passed. Keep Workbench for initial host-key verification and hosts without public SSH. Do not automatically retry mutating operations.
-- Local Lab-directory shells selected Node18 while the parent-directory shell selected Node26. The launcher now uses a supported existing Node binary for this process, avoiding npx's legacy runtime. Local WebUI API tests passed in ECS mode; TypeScript and Vite build passed. No global Node setting was changed.
-- Hugging Face TCP connection timed out. Seeding 10 public config/tokenizer cache files from the Mac succeeded. Qwen's official ModelScope config endpoint was reachable, but a later merges.txt download reset mid-transfer (curl 56); keep `.part` files and classify pretrained validation as incomplete until a successful retry.
-- The first instance was Terminate-on-reclamation and its system disk initially had DeleteWithInstance=true. User authorized retaining the disk; that flag was set false. Disk storage continues billing even after economical stop or reclamation.
-- User initially authorized a one-time 23:00 UTC+8 stop, then extended to 23:30, then explicitly cancelled all automatic shutdown scheduling to finish the task first. Both OOS schedules were confirmed Cancelled, and the Codex automation was deleted. Do not recreate a timer from historical instructions. The previous instruction to stop economically after completing validation remains active unless superseded. A same-role read-only WaitFor execution succeeded and StopCharging DryRun passed; actual stop must still be verified when executed.
+## Disks and reclaimed instances
 
-## Completed acceptance
-
-- Installation finished with exit 0 and dependency consistency passed. Resolved versions of 218 packages are in `assets/requirements.lock`, without local file URLs. PyTorch is 2.14.0+cu130, Triton 3.8.0; vLLM and its native wheel match the source commit above.
-- A10 CUDA matrix multiplication passed. Public `LLM` generated 16 token IDs with OPT-125m dummy weights using FlashAttention2. The first FlashInfer sampling JIT took about 74 seconds; a subsequent smoke test through the final SSH route also exited 0. This validates GPU execution, not pretrained answer quality.
-- Lab03 ran the real Scheduler: continuous 12 steps, chunked 14, preempt 22, prefix 22. CLI results returned to the Mac with source/instance provenance.
-- The local WebUI at port 8769 reported runner=ecs. Its actual SSE run route completed with exit 0, returning the same four scenarios to local JSON. TypeScript, Vite build, script checks and source-snapshot regression checks passed.
-- Automatic staging of all three manifest wheels passed with matching hashes and reused existing cache. Incremental source sync uses rsync and avoids rebuilding a source archive for each edit.
-- Evidence lives in ignored local `lab/build/ecs/verification.json`, `webui-verification.json`, GPU smoke JSON and bootstrap records. Optional Qwen pretrained weights remain incomplete; no claim is made that unimplemented Lab04+ ran.
-- Both former cloud stop schedules were cancelled and the local automation removed. No new automatic stop was created. After acceptance, the authorized manual stop was verified as Status=Stopped and StoppedMode=StopCharging. Its timestamp and target are recorded in local `lab/build/ecs/stop.json`. Cloud disk storage continues billing.
-
-
-## Seoul replacement, 2026-11-06 (UTC+8)
-
-- Target `i-mj72i3o8el589836bueh`, region `ap-northeast-2`, zone a; ordinary on-demand `SpotStrategy=NoSpot` was explicitly confirmed by the user. It is not a spot instance. A10 23028 MiB, 8 vCPUs, 29 GiB RAM, driver 580.126.09, Toolkit 13.0, 100 GiB disk. Workbench needed the same existing-SSH-service repair; pinned SSH/rsync then passed.
-- User requested direct ECS downloads. Single-connection 25-second samples from the exact pinned vLLM/Torch/Triton URLs measured approximately 0.98/0.47/0.38 MB/s. All returned HTTP 206 but reached the bounded timeout before the requested 32MiB completed. These partial samples are not installed wheels.
-- Initially API reported PayByTraffic, InternetMaxBandwidthOut=2 Mbps, InternetMaxBandwidthIn=16000 Mbps. Measured total RX was 1,292,781 bytes/s, consistent with the documented 10Mbps input ceiling when output bandwidth is below 10Mbps. The user explicitly approved 100Mbps; ModifyInstanceNetworkSpec preserved PayByTraffic and the confirmed input/output fields both became 100. Total RX over another 10-second interval rose to 12,822,045 bytes/s, about 10x. These RX intervals include concurrent transfer traffic and are not an isolated link benchmark. Record: local `lab/build/ecs/seoul-network.json`. Do not treat the old 16000 API field as actual public capacity.
-- `download-wheel.sh WHEELHOUSE FILENAME OFFICIAL_URL SHA256 BYTES` downloads four 64MiB ranges concurrently, validates HTTP 206 and each exact range size, concatenates in order, and checks the full SHA256 before publishing the wheel. Only completed chunks are reused; failed pending files are not accepted. A per-wheel flock prevents overlapping downloads. `target --wheel-download ecs` makes bootstrap use this script; default relay remains available.
-- Initial rsync of 8876 individual source files was slow and one connection closed; first sync now uses a 46.8MiB compressed snapshot and subsequent syncs use incremental rsync. SSH keepalives apply to transfers too.
-- Fresh-instance acceptance passed on Seoul: bootstrap exit 0, 218 installed packages compatible; exact vLLM source/wheel commit and Torch 2.14.0+cu130. The public LLM entry point generated 16 tokens on A10 using dummy weights, including a cold FlashInfer sampling JIT of about 75 seconds. A subsequent warm smoke check passed too.
-- The real Lab03 Scheduler returned continuous=12, chunked=14, preempt=22, prefix=22 steps. The local WebUI SSE route was exercised and exited 0; its data API returned the Seoul instance, A10, 16 GPU tokens and all four scenarios. Receipt: `lab/build/ecs/seoul-webui-verification.json`; source data: `lab/build/lab03.json`. TypeScript and Vite build passed with installed Node 26 (Node 18 fails Vite; the launcher already selects a supported installed runtime).
-- Lab03 now presents the ECS trace and an independent CUDA-generation card. The scheduling probe itself uses synthetic model output on CPU; do not describe it as GPU-forward scheduling measurements. Only attach GPU records with matching instance ID, commit and native-input hash. OPT dummy output is not pretrained quality verification.
-- Browser preview tooling failed with an IAB session ownership error and a native capture failure. Page API/SSE, TypeScript and production build were verified; no visual screenshot inspection is claimed.
-- The user explicitly requested economical stop after this run and permanent release of yesterday's Guangzhou disk. Read-only checks found the former Guangzhou instance absent and disk `d-7xvgwoyhe7o7j4mdyw3w` converted to an Available standalone 100GiB data disk. After WebUI acceptance, Seoul was verified Stopped + StopCharging and the exact Guangzhou disk was deleted and confirmed absent by DescribeDisks. Receipts: local `lab/build/ecs/stop.json` and `guangzhou-disk-release.json`. The Seoul 100GiB system disk remains retained and billable. No automatic stop task was created.
-
-
-## Lab04 and ECS references, 2026-11-07 (UTC+8)
-
-- Lab04 needs the `Qwen/Qwen3-4B` config and tokenizer. `seed-cache` now includes it; run `./lab gpu seed-cache` after adding a model to that list.
-- `vllm bench forward` with `--gpu-memory-utilization 0.92` ran out of memory capturing the 8192-token prefill: the extensible KV cache caps torch at the weights plus the profiled activation peak (0.6 GiB, "Torch may reserve up to 9.3 GiB"). The probe uses 0.84: 4672 KV blocks (74,752 tokens), still enough for 32 decodes at 2048 tokens. A full Lab04 run (two models, 64 step shapes, roof measurements) takes about 4.5 minutes.
-- A Mac-side network failure dropped the SSH session of `./lab gpu run 04` (exit 255, "server not responding") before the probe started; DescribeInstances failed at the same moment. The remote had nothing running. For long runs, start the lab detached on ECS (`setsid nohup bash -c "flock -n $ROOT/state/lab.flock ./lab NN > log; echo \$? > exit"`), wait for the exit file, then `./lab gpu fetch NN`. Two detached Lab04 runs matched the attached one within 0.5%.
-- Measured A10 behaviour: during an 8192³ bf16 matmul the card sat at its 150 W limit with the software power-cap slowdown active in every sample, SM clock about 1040–1080 MHz of 1695, 73–76 TFLOP/s (about 96% of the clock-adjusted peak); no thermal or hardware slowdown at 55 °C. ECC is enabled (23,028 MiB visible, about 15/16 of 24 GiB). Memory clock stays at 6251 MHz; reading alone reaches about 516 GB/s, a copy about 484 GB/s, against 600 GB/s on the datasheet.
-- At the user's request, every committed reference (Labs 01–04) now comes from this ECS machine through `./lab reference NN --ecs`. Labs 01–03 only drive CPU code: their ECS data was identical to the Mac references apart from the machine block. `vlab.machine()` reads the Linux CPU model, the GPU name and, without git, the commit from `.gpu-source.json`.
-- Both starts were followed by verified stops (Stopped + StopCharging), the last at 2026-11-06T16:53Z; receipt `lab/build/ecs/stop.json`.
+- `inspect` shows `DeleteWithInstance` for each disk. `true` means releasing the instance also deletes the installed environment;
+  `./lab gpu retain-disk DISK_ID` keeps it, and the disk keeps costing money even while the instance is stopped.
+- A retained disk from a reclaimed instance: inspect its partitions before attaching or mounting, never format it, and mount it so the
+  environment is back at `/root/vllm-lab` (the venv uses absolute paths). Then check the driver and run acceptance again. Let the user
+  choose the disk and the replacement first.
+- The helper never creates an instance, an image or a snapshot, and never widens RAM permissions; each of those needs the user's
+  explicit authorization.

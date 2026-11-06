@@ -37,7 +37,7 @@ When the ECS international wheel download is slow but the Mac has a better route
 
 `run NN` syncs source, executes the remote probe, downloads and validates JSON, adds source/instance provenance, and preserves the previous local result in `lab/build/ecs/`. Local WebUI reads `lab/build/labNN.json` normally. Start `./lab serve --ecs` on the Mac: its **Run on ECS** button uses this same helper through the existing local SSE route. Plain `./lab serve` still runs locally. Remote probes explicitly use local execution mode to prevent recursion, and a remote flock prevents concurrent Lab executions.
 
-Before blaming the region, inspect InternetChargeType and public bandwidth, then measure total RX during downloads. In Seoul, 2Mbps public output with the low-bandwidth input policy limited aggregate downloads to about 1.29MB/s. After explicit user approval, changing to 100Mbps while preserving PayByTraffic produced about 12.82MB/s. Never automatically modify billable network settings; explain input/output directions and obtain authorization for the exact change. Do not treat an unexpectedly large InternetMaxBandwidthIn response as guaranteed end-to-end capacity.
+Before blaming the region, inspect InternetChargeType and public bandwidth, then measure total RX during downloads. Public output below 10Mbps also caps input: 2Mbps once limited aggregate downloads to about 1.3MB/s, and an approved change to 100Mbps (still PayByTraffic) gave about 12.8MB/s. Never automatically modify billable network settings; explain input/output directions and obtain authorization for the exact change. Do not treat an unexpectedly large InternetMaxBandwidthIn response as guaranteed end-to-end capacity.
 
 ## Stops and recovery
 
@@ -49,4 +49,4 @@ Only after explicit authorization to create IAM resources, `scripts/setup_stop_r
 
 Reboot/stop preserves disk-installed environments and caches if disks survive. A replacement ECS needs `target` + `bootstrap`; source and returned results already live on the Mac. `start --confirm-instance INSTANCE_ID` starts billing again and requires authorization. This skill never creates an instance or broadens RAM permissions automatically.
 
-Read [references/recovery.md](references/recovery.md) for the fresh-instance acceptance sequence, interruption recovery and observed setup failures. Update its acceptance status only from actual command results; script validation alone is not a working GPU environment.
+Read [references/recovery.md](references/recovery.md), the runbook, for the resume and rebuild commands, the acceptance levels, and the known failures with their fixes. Keep it a runbook: when a new failure is understood, add or update its row in the table; never append dated logs, acceptance results or receipts (evidence stays in ignored `lab/build/ecs/`). Script validation alone is not a working GPU environment.
