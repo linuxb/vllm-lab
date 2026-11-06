@@ -7,6 +7,7 @@
 #                               its trace is saved to build/lab03.json and shown by the page
 #   ./lab serve [PORT]          interactive pages on http://127.0.0.1:PORT/ (default 8766)
 #   ./lab reference 03          refresh lab 03's committed reference trace (labs/lab03_*/reference.json)
+#   ./lab reference 03 --ecs    the same, from a run on the ECS GPU machine (what the committed references use)
 #   ./lab fmt [--check]         format the web code (Prettier) and the Python (ruff)
 #   ./lab gpu <command>        sync / run on ECS / fetch results; WebUI remains local
 #
@@ -19,7 +20,7 @@ BUILD="$ROOT/build"
 VLLM_ROOT="$(cd "${VLLM_SRC:-$ROOT/..}" && pwd)"
 PY="${VLAB_PYTHON:-$ROOT/../.venv/bin/python}"
 
-usage() { sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//'; }
 
 lab_dir() {
     ls -d "$ROOT"/labs/lab"$1"_* 2>/dev/null | head -1 || true # a missing lab must not trip set -e
@@ -81,8 +82,21 @@ case "${1:-}" in
             echo "usage: ./lab reference NN" >&2
             exit 1
         }
-        run_probe "$id" "$dir/reference.json" >/dev/null
-        echo "Wrote ${dir#"$ROOT"/}/reference.json from vLLM $(git -C "$VLLM_ROOT" log -1 --format='%h %cs')"
+        if [[ "${3:-}" == --ecs ]]; then
+            "$PY" "$ROOT/skills/vllm-gpu-lab/scripts/gpu_lab.py" --repo "$VLLM_ROOT" run "$id"
+            # Keep only the provenance a page shows; the rest of the ECS target is local configuration.
+            "$PY" - "$BUILD/lab$id.json" "$dir/reference.json" <<'EOF'
+import json, sys
+data = json.load(open(sys.argv[1]))
+ecs = data["machine"]["ecs"]
+data["machine"]["ecs"] = {k: ecs[k] for k in ("instance_id", "region", "source_commit")}
+open(sys.argv[2], "w").write(json.dumps(data, ensure_ascii=False, separators=(",", ":")))
+print(f"Wrote {sys.argv[2]} from the ECS run ({data['machine']['summary']})")
+EOF
+        else
+            run_probe "$id" "$dir/reference.json" >/dev/null
+            echo "Wrote ${dir#"$ROOT"/}/reference.json from vLLM $(git -C "$VLLM_ROOT" log -1 --format='%h %cs')"
+        fi
         ;;
     fmt)
         check=false

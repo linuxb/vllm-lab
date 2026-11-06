@@ -18,12 +18,15 @@ the vLLM source one folder up (Scheduler, KVCacheManager, tokenizer, config) wit
 ./lab list       # list the labs
 ./lab 03         # rerun the probe of lab 03 here; the page switches to your data
 ./lab reference 03               # refresh the reference data of lab 03 that is committed in this repo
+./lab reference 03 --ecs         # the same, from a run on the ECS GPU machine (how the committed references are made)
 ./lab gpu run 03                 # sync source, run on ECS, pull JSON back for the local page
 VLLM_SRC=/path/to/vllm ./lab 03  # run against another vLLM checkout (for example the worktree of a PR)
 ```
 
 Each page first shows the reference run committed in this repo (`labs/labNN_*/reference.json`). After you press **Run on this machine** on the
-page, or run `./lab NN`, it shows your own data (`build/labNN.json`).
+page, or run `./lab NN`, it shows your own data (`build/labNN.json`). All committed references come from one machine, the ECS A10 box
+(`./lab reference NN --ecs`), so every page compares against the same hardware. Labs 01–03 only drive CPU code, so their data is the same on
+this Mac.
 
 ## Roadmap
 

@@ -35,12 +35,33 @@ def _sh(*cmd: str) -> str:
         return ""
 
 
-def machine() -> dict:
-    cpu = _sh("sysctl", "-n", "machdep.cpu.brand_string") or platform.processor() or platform.machine()
+def _linux_cpu() -> str:
+    try:
+        lines = Path("/proc/cpuinfo").read_text().splitlines()
+    except OSError:
+        return ""
+    return next((line.split(":", 1)[1].strip() for line in lines if line.startswith("model name")), "")
+
+
+def _commit() -> str:
     commit = _sh("git", "-C", str(VLLM_ROOT), "log", "-1", "--format=%h %cs")
+    if commit:
+        return commit
+    # The ECS execution mirror is a git-free snapshot; the GPU runner records its source commit here.
+    try:
+        return json.loads((VLLM_ROOT / ".gpu-source.json").read_text())["commit"][:10]
+    except (OSError, ValueError, KeyError):
+        return ""
+
+
+def machine() -> dict:
+    cpu = _sh("sysctl", "-n", "machdep.cpu.brand_string") or _linux_cpu() or platform.processor() or platform.machine()
+    gpu = next(iter(_sh("nvidia-smi", "--query-gpu=name", "--format=csv,noheader").splitlines()), "")
+    commit = _commit()
     return {
         "cpu": cpu,
-        "summary": f"{cpu} · vLLM {commit}" if commit else cpu,
+        **({"gpu": gpu} if gpu else {}),
+        "summary": " · ".join(filter(None, [cpu, gpu, f"vLLM {commit}" if commit else ""])),
         "vllm": commit,
         "python": platform.python_version(),
     }
