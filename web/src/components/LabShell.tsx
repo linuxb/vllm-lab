@@ -43,8 +43,8 @@ export function LabShell({ id, title, lead, nav, res, chips = [], onReload, chil
                 {children}
                 <footer>
                     <p>
-                        Data: <code>labs/lab{id}_*/probe.py</code> (drives real vLLM code; no weights, no GPU) · page:{' '}
-                        <code>web/src/labs/lab{id}/</code> · served by <code>./lab serve</code>.
+                        Data: <code>labs/lab{id}_*/probe.py</code> (drives real vLLM code) · page: <code>web/src/labs/lab{id}/</code> · served by{' '}
+                        <code>./lab serve</code>.
                     </p>
                 </footer>
             </main>

@@ -26,7 +26,7 @@ VLLM_SRC=/path/to/vllm ./lab 03  # run against another vLLM checkout (for exampl
 Each page first shows the reference run committed in this repo (`labs/labNN_*/reference.json`). After you press **Run on this machine** on the
 page, or run `./lab NN`, it shows your own data (`build/labNN.json`). All committed references come from one machine, the ECS A10 box
 (`./lab reference NN --ecs`), so every page compares against the same hardware. Labs 01–03 only drive CPU code, so their data is the same on
-this Mac.
+this Mac; Lab 04 needs the GPU for its measured sections.
 
 ## Roadmap
 
@@ -35,7 +35,7 @@ this Mac.
 | 01 | Life of a request: text → tokens → engine loop → streamed output; TTFT and TPOT | Mac | ✅ |
 | 02 | The HBM ledger: how weights, activations and the KV cache share GPU memory; bandwidth caps decode | Mac | ✅ |
 | 03 | One scheduler step: step-by-step replay of the real Scheduler (continuous batching, chunked prefill, preemption, prefix reuse) | Mac | ✅ |
-| 04 | Roofline: why batching pays (prefill is limited by compute, decode by bandwidth) | Mac + GPU | planned |
+| 04 | Roofline: why batching pays (prefill is limited by compute, decode by bandwidth); real forward steps timed on an A10 | Mac + GPU | ✅ |
 | 05 | The TTFT vs TPOT tug of war: max_num_batched_tokens, the long prefill threshold, the prefill cadence | Mac + GPU | planned |
 | 06 | CUDA graphs and async scheduling: how CPU scheduling overlaps GPU compute | GPU | planned |
 | 07 | Preemption, priority and admission: FCFS vs priority, the watermark, retries when the KV pool is full | Mac | planned |

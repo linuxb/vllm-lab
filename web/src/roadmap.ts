@@ -49,7 +49,7 @@ export const PARTS: Part[] = [
             {
                 id: '04',
                 title: 'Roofline: why batching pays',
-                blurb: 'Prefill is limited by compute, decode by bandwidth; measure the turning point of a matmul on the Mac and on a GPU.',
+                blurb: 'Prefill is limited by compute, decode by bandwidth: count the FLOPs and bytes of a step on the Mac, time real forward steps on a GPU.',
                 where: 'both',
             },
             {

@@ -9,7 +9,7 @@ takes a few milliseconds, so you can set breakpoints anywhere. That makes them e
 What you need (`./lab env` checks each item):
 
 - the vLLM source one folder up, with vLLM installed in editable mode in its `.venv` (Python 3.12, set up with `uv` as `../AGENTS.md` says);
-- these models in the HF cache: `facebook/opt-125m` (config + tokenizer), `Qwen/Qwen3-0.6B` and `Qwen/Qwen1.5-7B` (config only). The probes
+- these models in the HF cache: `facebook/opt-125m` (config + tokenizer), `Qwen/Qwen3-0.6B`, `Qwen/Qwen3-4B` (Lab 04) and `Qwen/Qwen1.5-7B` (config only). The probes
   run with `HF_HUB_OFFLINE=1`;
 - Node.js 20 or newer (for the interactive pages).
 

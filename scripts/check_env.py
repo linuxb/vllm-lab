@@ -30,7 +30,7 @@ def vllm_import() -> str:
 def hf_configs() -> str:
     from huggingface_hub import try_to_load_from_cache
 
-    names = ["facebook/opt-125m", "Qwen/Qwen3-0.6B", "Qwen/Qwen1.5-7B"]
+    names = ["facebook/opt-125m", "Qwen/Qwen3-0.6B", "Qwen/Qwen3-4B", "Qwen/Qwen1.5-7B"]
     found = [n for n in names if isinstance(try_to_load_from_cache(n, "config.json"), str)]
     missing = sorted(set(names) - set(found))
     return f"{len(found)}/{len(names)} cached" + (f", missing {missing} (run once online)" if missing else "")

@@ -396,7 +396,7 @@ class Runner:
         with tempfile.TemporaryDirectory(prefix="vllm-hf-seed-") as tmp:
             bundle = Path(tmp) / "hf-configs.tar.gz"
             with tarfile.open(bundle, "w:gz", dereference=True) as archive:
-                for model in ["models--facebook--opt-125m", "models--Qwen--Qwen3-0.6B", "models--Qwen--Qwen1.5-7B"]:
+                for model in ["models--facebook--opt-125m", "models--Qwen--Qwen3-0.6B", "models--Qwen--Qwen3-4B", "models--Qwen--Qwen1.5-7B"]:
                     base = cache / model
                     for folder in ["refs", "snapshots"]:
                         if not (base / folder).exists():
