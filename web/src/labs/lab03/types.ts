@@ -7,11 +7,10 @@ export interface Lab03Data {
         summary?: string;
         cpu?: string;
         vllm?: string;
-        ecs?: { instance_id: string; region: string; source_commit: string };
+        gpu?: string;
+        ecs?: { source_commit: string };
     };
     gpu_check?: {
-        instance_id: string;
-        region: string;
         verified_at: string;
         model: string;
         weights: string;

@@ -145,7 +145,7 @@ export default function Lab04Page() {
                                         <tr>
                                             <td>machine</td>
                                             <td>
-                                                ECS {d.machine.ecs.region} · source <code>{d.machine.ecs.source_commit.slice(0, 12)}</code>
+                                                ECS · source <code>{d.machine.ecs.source_commit.slice(0, 12)}</code>
                                             </td>
                                         </tr>
                                     )}

@@ -84,12 +84,13 @@ case "${1:-}" in
         }
         if [[ "${3:-}" == --ecs ]]; then
             "$PY" "$ROOT/skills/vllm-gpu-lab/scripts/gpu_lab.py" --repo "$VLLM_ROOT" run "$id"
-            # Keep only the provenance a page shows; the rest of the ECS target is local configuration.
+            # A reference records the source it ran, never the instance or region: those change from session to session.
             "$PY" - "$BUILD/lab$id.json" "$dir/reference.json" <<'EOF'
 import json, sys
 data = json.load(open(sys.argv[1]))
-ecs = data["machine"]["ecs"]
-data["machine"]["ecs"] = {k: ecs[k] for k in ("instance_id", "region", "source_commit")}
+data["machine"]["ecs"] = {"source_commit": data["machine"]["ecs"]["source_commit"]}
+for key in ("instance_id", "region"):
+    data.get("gpu_check", {}).pop(key, None)
 open(sys.argv[2], "w").write(json.dumps(data, ensure_ascii=False, separators=(",", ":")))
 print(f"Wrote {sys.argv[2]} from the ECS run ({data['machine']['summary']})")
 EOF

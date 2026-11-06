@@ -45,7 +45,7 @@ Keep this checkout and the WebUI on the Mac. ECS is an execution mirror, not the
 **Run on ECS** button sync code, run the probe remotely and show returned JSON. Plain `./lab serve` keeps the existing local execution mode.
 
 ```bash
-./lab gpu target INSTANCE_ID cn-guangzhou   # choose a newly created replacement; does not create/start it
+./lab gpu target INSTANCE_ID REGION        # the instance and region you were given; does not create/start it
 ./lab gpu inspect                         # check status and disk retention
 ./lab gpu ssh-config                      # after binding the dedicated key: pin host key, enable SSH/rsync transport
 ./lab gpu bootstrap                       # upload local source and install the exact commit's precompiled GPU build
@@ -59,7 +59,7 @@ Keep this checkout and the WebUI on the Mac. ECS is an execution mirror, not the
 ./lab gpu install-skill                   # install/update the discoverable Codex skill
 ```
 
-For a region with reliable official-source access, select `./lab gpu target INSTANCE_ID REGION --wheel-download ecs` to use four parallel download ranges on ECS. The default `relay` mode reuses verified Mac wheel caches. Inspect public bandwidth before a large download: the Seoul replacement improved from about 1.29MB/s to 12.82MB/s after an explicitly approved change from 2Mbps to 100Mbps while retaining traffic-based billing. Network settings are never changed by bootstrap.
+For a region with reliable official-source access, select `./lab gpu target INSTANCE_ID REGION --wheel-download ecs` to use four parallel download ranges on ECS. The default `relay` mode reuses verified Mac wheel caches. Inspect public bandwidth before a large download: below 10Mbps of public output bandwidth also caps downloads, and raising it is a billed change that needs approval. Network settings are never changed by bootstrap.
 
 Authentication is the local Workbench profile `vllm-lab`; credentials are never copied to ECS or committed. Target settings live in ignored
 `.gpu-target.json`. The helper includes uncommitted, nonignored source changes and the nested Lab repo, and excludes local virtualenvs, native

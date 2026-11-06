@@ -65,7 +65,7 @@ export default function Lab03Page() {
             nav={NAV}
             res={res}
             chips={[
-                d.machine?.ecs ? `ECS · ${d.machine.ecs.region}` : 'Scheduler probe · CPU',
+                d.machine?.ecs ? 'ECS run' : 'Scheduler probe · CPU',
                 d.gpu_check ? `${d.gpu_check.gpu} · CUDA verified` : 'The scheduler probe uses synthetic model output',
                 `${d.continuous.config.blockSize} tokens per block`,
             ]}
@@ -81,7 +81,7 @@ export default function Lab03Page() {
                     <div className="grid2">
                         <Card title="Lab03 scheduler trace">
                             <p>
-                                <strong>{d.machine.ecs.region}</strong> · <code>{d.machine.ecs.instance_id}</code>
+                                <strong>{d.machine.gpu ?? 'ECS'}</strong> · {d.machine.cpu}
                             </p>
                             <p className="muted">
                                 Source commit: <code>{d.machine.ecs.source_commit.slice(0, 12)}</code>

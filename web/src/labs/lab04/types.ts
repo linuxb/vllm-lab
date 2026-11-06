@@ -48,7 +48,7 @@ export interface GpuInfo {
 }
 
 export interface Lab04Data {
-    machine?: { summary?: string; cpu?: string; vllm?: string; ecs?: { instance_id: string; region: string; source_commit: string } };
+    machine?: { summary?: string; cpu?: string; vllm?: string; ecs?: { source_commit: string } };
     models: ModelShape[];
     gpu?: GpuInfo;
     measured?: Record<string, Record<string, number>>; // model -> case id -> median forward time (us)
