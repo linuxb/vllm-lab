@@ -350,8 +350,6 @@ class Runner:
             raise RuntimeError(
                 "Native/build inputs differ from the wheel commit; use the vLLM native build workflow before claiming those edits are running."
             )
-        self.seed_cache()
-        self.stage_wheels()
         script = self.remote_repo + "/lab/skills/vllm-gpu-lab/scripts/bootstrap.sh"
         launch_log = self.state + "/bootstrap-launch-" + uuid.uuid4().hex[:8] + ".log"
         index = self.target.get("pypi_index") or (
@@ -360,64 +358,6 @@ class Runner:
         command = f"nohup env VLAB_PYPI_INDEX={shlex.quote(index)} bash {shlex.quote(script)} {shlex.quote(self.root)} > {shlex.quote(launch_log)} 2>&1 < /dev/null &"
         self.execute(command)
         print("Bootstrap launched. Run status to inspect its log; the local WebUI stays on the Mac.")
-
-    def stage_wheels(self):
-        manifest = self.repo / "lab/skills/vllm-gpu-lab/assets/wheels.json"
-        if not manifest.exists():
-            return
-        data = json.loads(manifest.read_text())
-        if data["source_commit"] != shell("git", "-C", str(self.repo), "rev-parse", "HEAD"):
-            raise RuntimeError("Frozen wheel manifest belongs to another source commit; refresh the recovery recipe before rebuilding.")
-        for wheel in data["wheels"]:
-            if self.target.get("wheel_download") == "ecs":
-                size = wheel.get("bytes")
-                if not isinstance(size, int) or size <= 0:
-                    raise RuntimeError("Direct download requires the verified wheel byte size in wheels.json.")
-                script = self.remote_repo + "/lab/skills/vllm-gpu-lab/scripts/download-wheel.sh"
-                self.execute("bash " + shlex.join([script, self.root + "/wheelhouse", wheel["filename"], wheel["url"], wheel["sha256"], str(size)]), timeout=3600)
-                continue
-            subprocess.run(
-                [
-                    sys.executable,
-                    str(Path(__file__).with_name("relay_wheel.py")),
-                    "--repo",
-                    str(self.repo),
-                    "--url",
-                    wheel["url"],
-                    "--sha256",
-                    wheel["sha256"],
-                ],
-                check=True,
-            )
-
-    def seed_cache(self):
-        cache = Path.home() / ".cache/huggingface/hub"
-        count = 0
-        with tempfile.TemporaryDirectory(prefix="vllm-hf-seed-") as tmp:
-            bundle = Path(tmp) / "hf-configs.tar.gz"
-            with tarfile.open(bundle, "w:gz", dereference=True) as archive:
-                for model in ["models--facebook--opt-125m", "models--Qwen--Qwen3-0.6B", "models--Qwen--Qwen3-4B", "models--Qwen--Qwen1.5-7B"]:
-                    base = cache / model
-                    for folder in ["refs", "snapshots"]:
-                        if not (base / folder).exists():
-                            continue
-                        for path in sorted((base / folder).rglob("*")):
-                            if not path.is_file():
-                                continue
-                            if folder == "snapshots" and path.suffix not in {".json", ".txt", ".model", ".jinja", ".tiktoken"}:
-                                continue
-                            archive.add(path, arcname="hub/" + str(path.relative_to(cache)), recursive=False)
-                            count += 1
-            if not count:
-                print("No local public-model config cache to seed; bootstrap will need online access.")
-                return
-            remote = "/tmp/vllm-hf-seed-" + uuid.uuid4().hex + ".tar.gz"
-            self.upload(bundle, remote)
-            self.execute(
-                f"mkdir -p {shlex.quote(self.root + '/huggingface')} && tar -xzf {shlex.quote(remote)} -C {shlex.quote(self.root + '/huggingface')}"
-            )
-            self.execute("unlink " + shlex.quote(remote), show=False)
-        print(f"Seeded {count} public config/tokenizer cache files; no weights or authentication tokens uploaded.")
 
     def status(self):
         lock = shlex.quote(self.state + "/bootstrap.flock")
@@ -436,7 +376,13 @@ class Runner:
         if installed["commit"] != source["commit"] or installed["native_sha256"] != source["native_sha256"]:
             raise RuntimeError("Native source/dependencies changed; rebuild before running.")
 
-    def fetch(self, lab_id):
+    def data_sources(self):
+        sys.path.insert(0, str(self.repo / "lab/labs/common"))
+        import sources
+
+        return sources
+
+    def fetch(self, lab_id, source=None):
         output = self.repo / "lab/build" / f"lab{lab_id}.json"
         output.parent.mkdir(parents=True, exist_ok=True)
         stamp = dt.datetime.now(dt.timezone.utc).strftime("%Y%m%dT%H%M%SZ") + "-" + uuid.uuid4().hex[:6]
@@ -460,16 +406,24 @@ class Runner:
         if output.exists():
             shutil.copy2(output, history / ("previous-" + output.name))
         shutil.copy2(temporary, output)
-        print(f"Local WebUI result: {output}")
+        if source:
+            self.data_sources().save(source, lab_id, output)
+        else:
+            print(f"Scratch result, not in any data source: {output}")
 
-    def run(self, lab_id):
+    def run(self, lab_id, source=None):
+        if source:
+            runner = self.data_sources().load(source)["runner"]
+            if runner != "ecs":
+                raise SystemExit(f"Data source {source} has runner {runner}; run it with ./lab {lab_id} --source {source}")
         self.sync()
         self.check_install()
+        # No --source on ECS: the remote run is a scratch run, and only this Mac writes data sources.
         self.execute(
-            f"bash -c {shlex.quote('source ' + shlex.quote(self.root + '/env.sh') + '; export VLAB_RUN_TARGET=local; cd ' + shlex.quote(self.remote_repo + '/lab') + '; exec flock -n ' + shlex.quote(self.state + '/lab.flock') + ' ./lab ' + lab_id)}",
+            f"bash -c {shlex.quote('source ' + shlex.quote(self.root + '/env.sh') + '; cd ' + shlex.quote(self.remote_repo + '/lab') + '; exec flock -n ' + shlex.quote(self.state + '/lab.flock') + ' ./lab ' + lab_id)}",
             timeout=900,
         )
-        self.fetch(lab_id)
+        self.fetch(lab_id, source)
 
     def smoke(self, dummy=False):
         self.check_install()
@@ -529,21 +483,6 @@ class Runner:
         code = 'import importlib.metadata as m; print("\\n".join(sorted(d.metadata["Name"]+"=="+d.version for d in m.distributions() if d.metadata["Name"].lower() != "vllm")))'
         pins = self.execute(shlex.quote(self.remote_repo + "/.venv/bin/python") + " -c " + shlex.quote(code), show=False)
         lock.write_text(pins.strip() + "\n")
-        versions = dict(line.split("==", 1) for line in pins.splitlines() if "==" in line)
-        wheel_meta = json.loads((out / "wheel.json").read_text())
-        required = [wheel_meta["filename"], "torch-" + versions["torch"] + "-", "triton-" + versions["triton"] + "-"]
-        cache = Path.home() / ".cache/vllm-gpu-lab/wheels"
-        receipts = list(cache.glob("*.whl.receipt.json"))
-        wheels = []
-        for prefix in required:
-            matches = [path for path in receipts if path.name.startswith(prefix)]
-            if len(matches) == 1:
-                receipt = json.loads(matches[0].read_text())
-                wheels.append({"filename": matches[0].name.removesuffix(".receipt.json"), "url": receipt["url"], "sha256": receipt["sha256"], "bytes": (cache / matches[0].name.removesuffix(".receipt.json")).stat().st_size})
-        if len(wheels) == 3:
-            commit = json.loads((out / "installed-source.json").read_text())["commit"]
-            (lock.parent / "wheels.json").write_text(json.dumps({"source_commit": commit, "wheels": wheels}, indent=2))
-            print("Saved exact wheel sources/checksums; replacement bootstrap will stage them automatically from the Mac cache.")
         print(f"Environment records: {out}\nDependency constraints for replacement: {lock}")
 
     def diagnostics(self):
@@ -751,7 +690,6 @@ def main():
     target.add_argument("region")
     target.add_argument("--profile", default="vllm-lab")
     target.add_argument("--remote-root", default="/root/vllm-lab")
-    target.add_argument("--wheel-download", choices=["relay", "ecs"], default="relay", help="Use the Mac cache relay or four-range direct ECS download")
     target.add_argument("--pypi-index", help="Override regional default: Alibaba mirror in cn-*; official PyPI elsewhere")
     for action in [
         "inspect",
@@ -764,7 +702,6 @@ def main():
         "install-skill",
         "records",
         "diagnostics",
-        "seed-cache",
         "model",
         "model-status",
     ]:
@@ -774,7 +711,9 @@ def main():
         "--real-model", action="store_true", help="Use downloaded pretrained Qwen instead of a fast dummy check"
     )
     for action in ["run", "fetch"]:
-        commands.add_parser(action).add_argument("lab_id", choices=[f"{i:02}" for i in range(1, 100)])
+        lab = commands.add_parser(action)
+        lab.add_argument("lab_id", choices=[f"{i:02}" for i in range(1, 100)])
+        lab.add_argument("--source", help="save the result into this data source (lab/sources/NAME, runner ecs)")
     commands.add_parser("retain-disk").add_argument("disk_id")
     for action in ["start", "stop", "cancel-schedule"]:
         commands.add_parser(action).add_argument("--confirm-instance", required=True)
@@ -793,6 +732,9 @@ def main():
     if args.action == "install-skill":
         destination = Path.home() / ".codex/skills/vllm-gpu-lab"
         source = repo / "lab/skills/vllm-gpu-lab"
+        # The installed skill is only a copy: replace it whole, so files deleted here do not linger there.
+        if (destination / "SKILL.md").is_file():
+            shutil.rmtree(destination)
         shutil.copytree(source, destination, dirs_exist_ok=True, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
         print(destination)
         return
@@ -807,7 +749,6 @@ def main():
                     "profile": args.profile,
                     "remote_root": args.remote_root,
                     "pypi_index": args.pypi_index,
-                    "wheel_download": args.wheel_download,
                 },
                 indent=2,
             )
@@ -819,7 +760,10 @@ def main():
         with tempfile.TemporaryDirectory() as tmp:
             runner.pack(Path(tmp) / "source.tar.gz")
     elif args.action in ("run", "fetch"):
-        getattr(runner, args.action)(args.lab_id)
+        try:
+            getattr(runner, args.action)(args.lab_id, args.source)
+        except runner.data_sources().SourceError as e:
+            raise SystemExit(str(e)) from None
     elif args.action in ("stop", "start"):
         runner.lifecycle(args.action, args.confirm_instance)
     elif args.action == "cancel-schedule":
@@ -830,8 +774,6 @@ def main():
         runner.schedule_stop(args.at, args.confirm_instance, args.role)
     elif args.action == "schedule-status":
         runner.schedule_status()
-    elif args.action == "seed-cache":
-        runner.seed_cache()
     elif args.action == "model-status":
         runner.model_status()
     elif args.action == "smoke":

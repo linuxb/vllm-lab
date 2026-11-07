@@ -1,6 +1,6 @@
 import { TopBar } from './components/TopBar.tsx';
 import { LAB_PAGES } from './labs/registry.ts';
-import { useLabs } from './lib/api.ts';
+import { useLabs, useSource } from './lib/api.ts';
 import { PARTS, WHERE } from './roadmap.ts';
 
 const PATH = [
@@ -15,6 +15,7 @@ const PATH = [
 
 export function IndexPage() {
     const { labs, error } = useLabs();
+    const source = useSource();
     const live = new Map((labs ?? []).map((l) => [l.id, l]));
     return (
         <>
@@ -68,9 +69,9 @@ export function IndexPage() {
                                             ) : (
                                                 <span className="note">planned</span>
                                             )}
-                                            {l && (
+                                            {l && source && (
                                                 <span className="note">
-                                                    {l.measuredAt ? `your latest run: ${l.measuredAt}` : `not run here yet: ./lab ${lab.id}`}
+                                                    {l.measuredAt ? `${source.name}: ${l.measuredAt}` : `not in ${source.name} yet`}
                                                 </span>
                                             )}
                                         </div>
@@ -107,9 +108,12 @@ export function IndexPage() {
                     <pre className="code">
                         {[
                             './lab env        # check the vLLM checkout, .venv, HF cache, node',
-                            './lab serve      # open http://127.0.0.1:8766/',
-                            './lab 03         # rerun the probe of lab 03 here; the page switches to your data',
-                            'VLLM_SRC=~/wt/pr-123 ./lab 03   # run against another vLLM checkout (e.g. a PR)',
+                            './lab serve      # open http://127.0.0.1:8766/ with the reference data source',
+                            './lab source     # list the data sources (sources/<name>/)',
+                            './lab source new mac --runner local --about "M2 Max"   # a new data source',
+                            './lab 03 --source mac      # measure lab 03 here and save it into mac',
+                            './lab serve --source mac   # pages read mac (reload a page after a run)',
+                            'VLLM_SRC=~/wt/pr-123 ./lab 03 --source pr-123   # another vLLM checkout (e.g. a PR)',
                         ].map((l) => (
                             <div key={l}>{l}</div>
                         ))}

@@ -36,8 +36,8 @@ bytes grow with the batch and never get shared.
 
 On a CUDA machine it then measures the roofs with plain PyTorch and times every shape with `vllm bench forward` (see the vLLM skill
 `.agents/skills/model-microbenchmark`): dummy weights, no torch.compile, the forward of exactly that batch captured as one CUDA graph, median of
-30 replays. Dummy weights time the same as real ones for a dense model. Without a GPU, the probe only counts; the page keeps the measured
-sections of the committed reference (an A10 run).
+30 replays. Dummy weights time the same as real ones for a dense model. Without a GPU, the probe only counts; the page takes the measured
+sections from the reference data source when that one has a GPU run.
 
 Models: `Qwen/Qwen3-4B` (7.3 GB of matmul weights, 144 KiB of KV per token) and `Qwen/Qwen3-0.6B` for contrast. `--gpu-memory-utilization`
 is 0.84, not 0.92: the extensible KV cache caps torch at the weights plus the profiled activation peak, and capturing the 8192-token prefill as a
@@ -46,8 +46,8 @@ CUDA graph needs more.
 ## Run it
 
 ```bash
-./lab 04 --no-gpu      # count FLOPs and bytes only (the Mac)
-./lab gpu run 04       # sync to the ECS GPU, count and measure there, bring the JSON back
+./lab 04 --source mac --no-gpu   # count FLOPs and bytes only (the Mac), into data source mac
+./lab 04 --source a10            # a source with runner ecs: sync to the ECS GPU, count and measure there, save into a10
 ```
 
 ## Where to look in the source

@@ -16,8 +16,8 @@
 ## Run it
 
 ```bash
-./lab 01          # rerun the probe; it writes build/lab01.json and the page switches to your data
-./lab serve       # http://127.0.0.1:8766/lab/01
+./lab 01 --source mac          # rerun the probe here and save it into data source mac
+./lab serve --source mac       # http://127.0.0.1:8766/lab/01 now shows mac
 ```
 
 The probe only fakes the model forward pass (it “samples” a scripted continuation). The tokenizer, Request, Scheduler and KVCacheManager are all

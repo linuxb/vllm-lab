@@ -12,21 +12,64 @@ the vLLM source one folder up (Scheduler, KVCacheManager, tokenizer, config) wit
 ## Quick start
 
 ```bash
-./lab env        # check the vLLM checkout, .venv, HF cache, node/npm
-./lab serve      # interactive pages: http://127.0.0.1:8766/
-./lab serve --ecs # local pages whose Run button executes probes on the configured ECS
-./lab list       # list the labs
-./lab 03         # rerun the probe of lab 03 here; the page switches to your data
-./lab reference 03               # refresh the reference data of lab 03 that is committed in this repo
-./lab reference 03 --ecs         # the same, from a run on the ECS GPU machine (how the committed references are made)
-./lab gpu run 03                 # sync source, run on ECS, pull JSON back for the local page
-VLLM_SRC=/path/to/vllm ./lab 03  # run against another vLLM checkout (for example the worktree of a PR)
+./lab env                    # check the vLLM checkout, .venv, HF cache, node/npm
+./lab list                   # list the labs
+./lab source new mac --runner local --about "M2 Max"   # create a data source (the first one becomes the reference)
+for n in 01 02 03 04; do ./lab $n --source mac; done   # measure: run each lab here and save it into mac
+./lab serve                  # read: interactive pages on http://127.0.0.1:8766/, showing the reference source
+./lab serve --source mac     # read a named source (reload a page after a run)
+./lab source                 # list the data sources
+./lab source new a10 --runner ecs --about "ECS, 1 x A10 24 GB"
+./lab 04 --source a10        # a10's runner is ecs: syncs the source, runs on the ECS GPU box, saves into a10
+./lab 03                     # scratch run: build/lab03.json only, not in any data source
+VLLM_SRC=/path/to/vllm ./lab 03 --source pr-123   # run against another vLLM checkout (for example the worktree of a PR)
 ```
 
-Each page first shows the reference run committed in this repo (`labs/labNN_*/reference.json`). After you press **Run on this machine** on the
-page, or run `./lab NN`, it shows your own data (`build/labNN.json`). All committed references come from one machine, the ECS A10 box
-(`./lab reference NN --ecs`), so every page compares against the same hardware. Labs 01–03 only drive CPU code, so their data is the same on
-this Mac; Lab 04 needs the GPU for its measured sections.
+## Data sources
+
+A data source is one named folder of measurements, usually one per machine. Names are free: letters, digits, `.`, `_` and `-`.
+`sources/` is generated data and git ignores it: a fresh clone has no data until you measure, and you can delete a source folder and measure
+it again at any time.
+
+```
+sources/<name>/
+  source.json     what the source is (below)
+  labNN.json      what lab NN's probe returned on that machine; a new run replaces it
+```
+
+```json
+{
+  "description": "Alibaba Cloud ECS with one NVIDIA A10 24 GB",
+  "runner": "ecs",
+  "reference": true,
+  "created": "2026-11-07T00:58:59+08:00",
+  "labs": { "04": { "measuredAt": "2026-11-07T01:14:44+08:00", "machine": "Intel Xeon 8369B · NVIDIA A10 · vLLM f9db1756e9" } }
+}
+```
+
+- **runner** says where the source's runs execute: `local` (this machine) or `ecs` (the GPU box, see [the GPU runner skill](skills/vllm-gpu-lab/SKILL.md)).
+  It is fixed when you create the source, so one source never mixes machines.
+- **reference** marks at most one source. `./lab serve` without `--source` shows it, and every page falls back to it: a lab the served source
+  never ran, or a section it could not produce (a Mac run of Lab 04 has no GPU timings), comes from the reference source, and its badge says
+  so. The first source you create gets the flag. To move it, set it in another `source.json` and remove it from this one.
+- **labs** is written by each run: when, and on which machine and vLLM commit.
+
+Reading and measuring are separate commands, and both take `--source`. `./lab NN --source NAME` measures and saves into NAME.
+`./lab serve --source NAME` only reads NAME: the pages never run a probe, and a name that does not exist stops the server with the list of
+sources. The server rereads the files on every request, so after a run, reload the page (or press **Reload data** on it).
+ECS runs record the source commit they ran; the instance ID and region stay out of the source (the full download is kept in `build/ecs/`).
+Labs 01–03 only drive CPU code, so their data is the same on any machine; Lab 04 needs a GPU source for its timings.
+
+| Symptom | Fix |
+| --- | --- |
+| `No data source 'x'` when serving or running | Check the name with `./lab source`, or create it: `./lab source new x --runner local` |
+| `No data sources yet` from `./lab serve` | A fresh clone: create a source and measure into it (Quick start) |
+| `No reference data source, so name one` | Pass `--source NAME`, or set `"reference": true` in one `sources/*/source.json` |
+| `At most one data source may have "reference": true` | Remove the flag from all but one `source.json` |
+| A page says `data source x has no data for lab NN yet` | Measure it: `./lab NN --source x` (or serve a source that has it) |
+| `Data source x has runner local` from `./lab gpu run` | That source belongs to this machine; run `./lab NN --source x`, or make an `ecs` source |
+| `Probe arguments are not passed to ECS runs` | Run an `ecs` source without extra probe arguments |
+| A page goes blank, the console says `Cannot read properties of undefined` | `web/server/` or `web/shared/` changed: pages hot-reload, the server does not. Restart `./lab serve` |
 
 ## Roadmap
 
@@ -55,8 +98,9 @@ The [GPU runner skill](skills/vllm-gpu-lab/SKILL.md) keeps source editing and th
 labs/labNN_<topic>/
   README.md         what you will see, why, where to look in the source, questions to think about
   probe.py          drives real vLLM code; --json writes the data the page needs
-  reference.json    a reference run committed in this repo
-labs/common/        vlab.py (finds vLLM, keeps runs offline, machine info) and sched_trace.py (steps the Scheduler and records it)
+labs/common/        vlab.py (finds vLLM, keeps runs offline, machine info), sched_trace.py (steps the Scheduler and records it),
+                    sources.py (data sources: list, create, save a run)
+sources/<name>/     one data source: source.json plus one labNN.json per lab it has run
 web/                the interactive pages (TypeScript + React + Vite) and the local service (Express, run with tsx)
   src/components/   charts, tooltips, cards, the run panel, scheduler views (Gantt, budget bar, block pool)
   src/labs/labNN/   one folder per lab page

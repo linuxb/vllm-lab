@@ -83,7 +83,7 @@ export default function Lab04Page() {
                 lead={
                     g
                         ? 'All dots on this page come from one GPU run. First the probe measures the two roofs of this card with plain PyTorch, then it times every step shape with vLLM.'
-                        : 'The counting part runs anywhere. To get the dots, run the probe on a GPU: ./lab gpu run 04 (or ./lab 04 on a CUDA machine).'
+                        : 'The counting part runs anywhere. To get the dots, measure on a GPU: ./lab 04 --source NAME with a data source whose runner is ecs.'
                 }
             >
                 <div className="grid2">

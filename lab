@@ -1,15 +1,18 @@
 #!/usr/bin/env bash
 # One entry point for every lab.
 #
-#   ./lab env                   check the toolchain (vLLM checkout + .venv, cached HF configs, node/npm)
-#   ./lab list                  list available labs
-#   ./lab 03 [args...]          run the lab 03 probe against the vLLM checkout one level up;
-#                               its trace is saved to build/lab03.json and shown by the page
-#   ./lab serve [PORT]          interactive pages on http://127.0.0.1:PORT/ (default 8766)
-#   ./lab reference 03          refresh lab 03's committed reference trace (labs/lab03_*/reference.json)
-#   ./lab reference 03 --ecs    the same, from a run on the ECS GPU machine (what the committed references use)
-#   ./lab fmt [--check]         format the web code (Prettier) and the Python (ruff)
-#   ./lab gpu <command>        sync / run on ECS / fetch results; WebUI remains local
+#   ./lab env                       check the toolchain (vLLM checkout + .venv, cached HF configs, node/npm)
+#   ./lab list                      list available labs
+#   ./lab source                    list the data sources (sources/<name>/: source.json + one labNN.json per lab)
+#   ./lab source new NAME --runner local|ecs [--about TEXT]
+#                                   create a data source; its runner says where its runs execute
+#   ./lab 03 --source NAME [args]   measure: run the lab 03 probe where NAME's runner says, save the data into NAME
+#   ./lab 03 [args...]              a scratch run here: build/lab03.json only, no data source
+#   ./lab serve [PORT] [--source NAME]
+#                                   read: pages on http://127.0.0.1:PORT/ (default 8766) showing NAME (default:
+#                                   the reference source); they never run anything, reload one after a run
+#   ./lab fmt [--check]             format the web code (Prettier) and the Python (ruff)
+#   ./lab gpu <command>             the ECS GPU box: target / bootstrap / verify / run / stop ...
 #
 # VLLM_SRC=/path/to/vllm points every probe at another checkout (e.g. a PR worktree);
 # the Python interpreter is always $VLLM_ROOT/.venv/bin/python (override with VLAB_PYTHON).
@@ -19,8 +22,10 @@ ROOT="$(cd "$(dirname "$0")" && pwd)"
 BUILD="$ROOT/build"
 VLLM_ROOT="$(cd "${VLLM_SRC:-$ROOT/..}" && pwd)"
 PY="${VLAB_PYTHON:-$ROOT/../.venv/bin/python}"
+SOURCES="$ROOT/labs/common/sources.py"
+GPU_LAB="$ROOT/skills/vllm-gpu-lab/scripts/gpu_lab.py"
 
-usage() { sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'; }
 
 lab_dir() {
     ls -d "$ROOT"/labs/lab"$1"_* 2>/dev/null | head -1 || true # a missing lab must not trip set -e
@@ -50,7 +55,11 @@ run_probe() {
 case "${1:-}" in
     gpu)
         shift
-        exec "$PY" "$ROOT/skills/vllm-gpu-lab/scripts/gpu_lab.py" --repo "$VLLM_ROOT" "$@"
+        exec "$PY" "$GPU_LAB" --repo "$VLLM_ROOT" "$@"
+        ;;
+    source)
+        shift
+        exec "$PY" "$SOURCES" "$@"
         ;;
     env)
         echo "vLLM checkout"
@@ -70,34 +79,39 @@ case "${1:-}" in
     [0-9][0-9])
         id="$1"
         shift
-        if [[ "${VLAB_RUN_TARGET:-local}" == ecs ]]; then
-            exec "$PY" "$ROOT/skills/vllm-gpu-lab/scripts/gpu_lab.py" --repo "$VLLM_ROOT" run "$id" "$@"
+        source=""
+        probe_args=()
+        while (($#)); do
+            case "$1" in
+                --source)
+                    source="${2:?--source needs a name}"
+                    shift 2
+                    ;;
+                --source=*)
+                    source="${1#*=}"
+                    shift
+                    ;;
+                *)
+                    probe_args+=("$1")
+                    shift
+                    ;;
+            esac
+        done
+        if [[ -z "$source" ]]; then
+            run_probe "$id" "$BUILD/lab$id.json" ${probe_args[@]+"${probe_args[@]}"}
+            echo "Scratch run, not in any data source. To keep it: ./lab $id --source NAME (see ./lab source)"
+            exit 0
         fi
-        run_probe "$id" "$BUILD/lab$id.json" "$@"
-        ;;
-    reference)
-        id="${2:-}"
-        dir="$(lab_dir "$id")"
-        [[ -n "$id" && -n "$dir" ]] || {
-            echo "usage: ./lab reference NN" >&2
-            exit 1
-        }
-        if [[ "${3:-}" == --ecs ]]; then
-            "$PY" "$ROOT/skills/vllm-gpu-lab/scripts/gpu_lab.py" --repo "$VLLM_ROOT" run "$id"
-            # A reference records the source it ran, never the instance or region: those change from session to session.
-            "$PY" - "$BUILD/lab$id.json" "$dir/reference.json" <<'EOF'
-import json, sys
-data = json.load(open(sys.argv[1]))
-data["machine"]["ecs"] = {"source_commit": data["machine"]["ecs"]["source_commit"]}
-for key in ("instance_id", "region"):
-    data.get("gpu_check", {}).pop(key, None)
-open(sys.argv[2], "w").write(json.dumps(data, ensure_ascii=False, separators=(",", ":")))
-print(f"Wrote {sys.argv[2]} from the ECS run ({data['machine']['summary']})")
-EOF
-        else
-            run_probe "$id" "$dir/reference.json" >/dev/null
-            echo "Wrote ${dir#"$ROOT"/}/reference.json from vLLM $(git -C "$VLLM_ROOT" log -1 --format='%h %cs')"
+        runner="$("$PY" "$SOURCES" runner "$source")" # a missing source stops here, with the list of sources
+        if [[ "$runner" == ecs ]]; then
+            ((${#probe_args[@]} == 0)) || {
+                echo "Probe arguments are not passed to ECS runs: ./lab $id --source $source" >&2
+                exit 1
+            }
+            exec "$PY" "$GPU_LAB" --repo "$VLLM_ROOT" run "$id" --source "$source"
         fi
+        run_probe "$id" "$BUILD/lab$id.json" ${probe_args[@]+"${probe_args[@]}"}
+        "$PY" "$SOURCES" save "$source" "$id" "$BUILD/lab$id.json"
         ;;
     fmt)
         check=false
@@ -116,10 +130,6 @@ EOF
         ;;
     serve)
         shift
-        if [[ "${1:-}" == --ecs ]]; then
-            export VLAB_RUN_TARGET=ecs
-            shift
-        fi
         command -v npm >/dev/null || {
             echo "./lab serve needs Node.js >= 20 (https://nodejs.org)" >&2
             exit 1

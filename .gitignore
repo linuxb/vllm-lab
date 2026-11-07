@@ -11,8 +11,11 @@ __pycache__/
 # Local code-intelligence index (codegraph init)
 .codegraph/
 
-# Your runs; the committed reference runs live in labs/*/reference.json
+# Scratch runs and ECS download history
 build/
+
+# Data sources: measured data, regenerated with ./lab NN --source NAME
+sources/
 
 # Large or generated experiment outputs
 outputs/

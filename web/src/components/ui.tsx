@@ -5,14 +5,19 @@ import type { DataMeta } from '../../shared/api.ts';
 
 export const LabMetaContext = createContext<DataMeta | null>(null);
 
-/** "your run" when this section came from build/labNN.json, otherwise "reference". */
+/** Which data source this section came from: the served one, or the reference it falls back to. */
 export function SourceBadge({ section }: { section: string }) {
     const meta = useContext(LabMetaContext);
     if (!meta) return null;
     const mine = meta.measured.includes(section);
+    const borrowed = meta.fromReference.includes(section);
     return (
         <span className={`badge${mine ? ' run' : ''}`}>
-            {mine ? `your run · ${meta.machine ?? ''}` : `reference · ${meta.referenceMachine ?? ''}`}
+            {mine
+                ? `${meta.source} · ${meta.machine ?? ''}`
+                : borrowed
+                  ? `${meta.reference} (reference) · ${meta.referenceMachine ?? ''}`
+                  : `not measured in ${meta.source}`}
         </span>
     );
 }

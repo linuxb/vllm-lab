@@ -1,7 +1,7 @@
-// The frame every lab page shares: top bar, title, data provenance, the Run panel, source pointers.
+// The frame every lab page shares: top bar, title, data provenance, how to measure, source pointers.
 import { useEffect, type ReactNode } from 'react';
 import type { LabDataResponse } from '../../shared/api.ts';
-import { RunPanel } from './RunPanel.tsx';
+import { MeasureHint } from './MeasureHint.tsx';
 import { TopBar } from './TopBar.tsx';
 import { LabMetaContext } from './ui.tsx';
 
@@ -21,7 +21,9 @@ export function LabShell({ id, title, lead, nav, res, chips = [], onReload, chil
     useEffect(() => {
         document.title = title.replace(' · ', ' ');
     }, [title]);
-    const source = meta.measured.length ? `Data: your run, ${meta.measuredAt ?? ''}` : `Data: reference run (${meta.referenceMachine ?? ''})`;
+    const source = meta.measured.length
+        ? `Data source: ${meta.source}${meta.measuredAt ? `, measured ${meta.measuredAt}` : ''}`
+        : `Data source ${meta.source} has no run of this lab yet; showing ${meta.reference}`;
     return (
         <LabMetaContext.Provider value={meta}>
             <TopBar nav={nav} />
@@ -38,7 +40,7 @@ export function LabShell({ id, title, lead, nav, res, chips = [], onReload, chil
                             </span>
                         ))}
                     </div>
-                    <RunPanel id={id} onDone={onReload} />
+                    <MeasureHint id={id} onReload={onReload} />
                 </header>
                 {children}
                 <footer>

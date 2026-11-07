@@ -56,35 +56,24 @@ export VLLM_PRECOMPILED_WHEEL_COMMIT
 SETUPTOOLS_SCM_PRETEND_VERSION_FOR_VLLM="$(cat "$STATE/version.txt")"
 export SETUPTOOLS_SCM_PRETEND_VERSION_FOR_VLLM
 constraints=()
-wheel_links=()
-if [[ -d "$ROOT/wheelhouse" ]]; then wheel_links=(--find-links "$ROOT/wheelhouse"); fi
 LOCK="$REPO/lab/skills/vllm-gpu-lab/assets/requirements.lock"
 if [[ -f "$LOCK" ]]; then constraints=(--constraint "$LOCK"); fi
 echo 'Installing pinned vLLM and PyTorch dependencies...'
 TORCH_VERSION="$(sed -n 's/^torch==\([^ ]*\).*$/\1/p' requirements/build/cuda.txt)"
-TORCH_WHEEL="$ROOT/wheelhouse/torch-${TORCH_VERSION}+cu130-cp312-cp312-manylinux_2_28_x86_64.whl"
-extra_wheels=()
-for candidate in "$ROOT/wheelhouse"/triton-*-cp312-cp312-*x86_64.whl; do
-    if [[ -f "$candidate" ]]; then extra_wheels+=("$candidate"); fi
-done
-if [[ -f "$TORCH_WHEEL" ]]; then
-    uv pip install --python "$PY" "$TORCH_WHEEL" "${extra_wheels[@]}" --torch-backend=cu130 "${constraints[@]}" "${wheel_links[@]}"
-else
-    uv pip install --python "$PY" "torch==$TORCH_VERSION" --torch-backend=cu130 "${constraints[@]}" "${wheel_links[@]}"
-fi
-uv pip install --python "$PY" -r requirements/build/cuda.txt --torch-backend=cu130 "${constraints[@]}" "${wheel_links[@]}"
-VLLM_WHEEL="$ROOT/wheelhouse/$("$PY" -c 'import json,sys; print(json.load(open(sys.argv[1]))["filename"])' "$STATE/wheel.json")"
-if [[ -f "$VLLM_WHEEL" ]]; then export VLLM_PRECOMPILED_WHEEL_LOCATION="$VLLM_WHEEL"; fi
+uv pip install --python "$PY" "torch==$TORCH_VERSION" --torch-backend=cu130 "${constraints[@]}"
+uv pip install --python "$PY" -r requirements/build/cuda.txt --torch-backend=cu130 "${constraints[@]}"
+# setup.py downloads the precompiled wheel of VLLM_PRECOMPILED_WHEEL_COMMIT itself.
 SETUPTOOLS_SCM_PRETEND_VERSION="$SETUPTOOLS_SCM_PRETEND_VERSION_FOR_VLLM" \
-    uv pip install --python "$PY" --no-deps --no-build-isolation -e . "${constraints[@]}" "${wheel_links[@]}"
-uv pip install --python "$PY" -r requirements/cuda.txt --torch-backend=cu130 "${constraints[@]}" "${wheel_links[@]}"
-uv pip install --python "$PY" -r requirements/lint.txt pytest "${constraints[@]}" "${wheel_links[@]}"
+    uv pip install --python "$PY" --no-deps --no-build-isolation -e . "${constraints[@]}"
+uv pip install --python "$PY" -r requirements/cuda.txt --torch-backend=cu130 "${constraints[@]}"
+uv pip install --python "$PY" -r requirements/lint.txt pytest "${constraints[@]}"
 uv pip check --python "$PY"
 test -d .git || git init -q
 .venv/bin/pre-commit install
 "$PY" - <<'PY'
 from huggingface_hub import snapshot_download, try_to_load_from_cache
-for model in ['facebook/opt-125m', 'Qwen/Qwen3-0.6B', 'Qwen/Qwen1.5-7B']:
+# Configs and tokenizers only: the probes run offline and never load weights.
+for model in ['facebook/opt-125m', 'Qwen/Qwen3-0.6B', 'Qwen/Qwen3-4B', 'Qwen/Qwen1.5-7B']:
     if not isinstance(try_to_load_from_cache(model, 'config.json'), str):
         snapshot_download(model, allow_patterns=['*.json', '*.txt', '*.model', '*.jinja', '*.tiktoken'])
 PY
