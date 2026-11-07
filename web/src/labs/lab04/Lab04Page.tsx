@@ -200,18 +200,20 @@ export default function Lab04Page() {
             <Section id="source" step="4 Source" title="Where to look in the source, and what to think about">
                 <div className="grid2">
                     <Card title="Where to look (line numbers match the current vLLM checkout)">
-                        <table>
-                            <tbody>
-                                {SOURCES.map(([k, v]) => (
-                                    <tr key={k}>
-                                        <td>
-                                            <code>{k}</code>
-                                        </td>
-                                        <td>{v}</td>
-                                    </tr>
-                                ))}
-                            </tbody>
-                        </table>
+                        <div className="tablewrap">
+                            <table className="srctable">
+                                <tbody>
+                                    {SOURCES.map(([k, v]) => (
+                                        <tr key={k}>
+                                            <td>
+                                                <code>{k}</code>
+                                            </td>
+                                            <td>{v}</td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
                     </Card>
                     <Card title="Questions to think about">
                         <ol className="rules">

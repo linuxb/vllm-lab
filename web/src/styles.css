@@ -711,12 +711,19 @@ canvas {
     font-weight: 600;
     color: var(--ink-2);
 }
+/* Cards in one grid row share a height; pushing the button row to the bottom lines the buttons up. */
+.lab-card {
+    display: flex;
+    flex-direction: column;
+}
 .lab-card .row {
     display: flex;
     gap: 14px;
     align-items: center;
     flex-wrap: wrap;
-    margin-top: 12px;
+    margin-top: auto;
+    padding-top: 12px;
+    min-height: 45px; /* padding + one button, so text-only rows (planned labs) line up with button rows */
 }
 footer {
     margin-top: 64px;
@@ -1030,6 +1037,24 @@ svg .token-dot {
 }
 .card td code {
     overflow-wrap: anywhere;
+}
+/* Source and flag tables: paths and flags stay on one line; the table scrolls sideways inside its card. */
+.srctable td:first-child {
+    white-space: nowrap;
+}
+.srctable td:first-child code {
+    overflow-wrap: normal;
+}
+.srctable td:last-child {
+    min-width: 260px;
+}
+/* Scroll shadows: a soft edge shows on whichever side still has hidden columns (macOS hides scrollbars). */
+.tablewrap:has(> .srctable) {
+    background:
+        linear-gradient(to right, var(--surface) 30%, transparent) left center / 40px 100% no-repeat local,
+        linear-gradient(to left, var(--surface) 30%, transparent) right center / 40px 100% no-repeat local,
+        radial-gradient(farthest-side at 0 50%, var(--wash-2), transparent) left center / 14px 100% no-repeat scroll,
+        radial-gradient(farthest-side at 100% 50%, var(--wash-2), transparent) right center / 14px 100% no-repeat scroll;
 }
 
 .tok.partial .piece {
