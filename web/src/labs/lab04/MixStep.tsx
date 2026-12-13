@@ -29,6 +29,7 @@ export function MixStep({ data, model }: { data: Lab04Data; model: ModelShape })
     ];
     const p = ps.includes(sel) ? sel : ps[0];
     const saved = apart(p) - together(p);
+    const worse = ps.filter((x) => together(x) > apart(x)); // chunks for which one mixed step costs more than two
     return (
         <Section
             id="mix"
@@ -99,10 +100,15 @@ export function MixStep({ data, model }: { data: Lab04Data; model: ModelShape })
             <Why>
                 <strong>Why a small chunk saves time:</strong> two steps read all the weights twice, one mixed step reads them once, and a small
                 chunk's math hides inside the wait for memory. <strong>Why the saving goes away:</strong> once the step is past the ridge, every
-                prompt token costs its own math time whether it rides along or not, so there is nothing left to share. On this A10 a mixed step with a
-                1024- or 2048-token chunk is even a few percent slower than the two separate steps (we did not dig into which kernel causes that;
-                rerun the bench with <code>--profile-dir</code> to see). <strong>And it is never free for the decodes:</strong> all 32 requests wait
-                for the whole mixed step before they get their next token.
+                prompt token costs its own math time whether it rides along or not, so there is nothing left to share.
+                {worse.length > 0 && (
+                    <>
+                        {' '}
+                        On this card a mixed step with a {worse.map((x) => fmtInt(x)).join('- or ')}-token chunk is even slower than the two separate
+                        steps (rerun the bench with <code>--profile-dir</code> to see which kernel causes that).
+                    </>
+                )}{' '}
+                <strong>And it is never free for the decodes:</strong> all 32 requests wait for the whole mixed step before they get their next token.
             </Why>
             <Takeaway>
                 So chunked prefill is not mainly a trick to save GPU time. Its real job is latency: running requests keep getting a token every step

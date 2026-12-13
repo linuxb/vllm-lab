@@ -13,7 +13,7 @@ export function RooflineStep({ data, model, roofs }: { data: Lab04Data; model: M
     const real = roofs.measured;
     const roofList: Roof[] = [
         ...(real ? [{ key: 'real', label: `this ${roofs.name.replace('NVIDIA ', '')}`, tflops: real.tflops, bwGBs: real.bwGBs }] : []),
-        { key: 'sheet', label: 'datasheet', tflops: roofs.tflops, bwGBs: roofs.bwGBs, dashed: true },
+        ...(roofs.sheet ? [{ key: 'sheet', label: 'datasheet', tflops: roofs.tflops, bwGBs: roofs.bwGBs, dashed: true }] : []),
     ];
     const top = real ?? roofs;
     const roofAt = (x: number) => Math.min(top.tflops, (top.bwGBs * x) / 1000);
@@ -80,7 +80,7 @@ export function RooflineStep({ data, model, roofs }: { data: Lab04Data; model: M
                         <RooflineChart roofs={roofList} series={series} />
                         <Legend items={series.map((s) => ({ label: s.label, color: s.color }))} />
                         <div className="readout">
-                            {real && (
+                            {real && roofs.sheet && (
                                 <Counter
                                     label="this GPU vs its datasheet"
                                     value={`${pct(real.tflops / roofs.tflops)} · ${pct(real.bwGBs / roofs.bwGBs)}`}
@@ -112,8 +112,10 @@ export function RooflineStep({ data, model, roofs }: { data: Lab04Data; model: M
                 each extra request brings its own KV, so bytes grow as fast as math. Orange (prefill) starts where a small decode batch is and runs
                 into the flat roof after a few hundred tokens. <strong>Why do the dots stay below the roof?</strong> A forward is not one big matmul:
                 it has attention, norms, rotary embeddings and many small kernels, and this benchmark runs without torch.compile, which would fuse
-                some of them. The solid roof is what a plain bf16 matmul and a plain copy reach on this card; the datasheet roof assumes full clocks,
-                which a 150 W card like the A10 cannot hold under heavy math.
+                some of them. The solid roof is what a plain bf16 matmul and a plain copy reach on this card;{' '}
+                {roofs.sheet
+                    ? ' the datasheet roof assumes full clocks, which a card at its power limit cannot hold under heavy math (see “The GPU” above).'
+                    : ' this card has no public datasheet, so no datasheet roof is drawn.'}
             </Why>
             <Takeaway>
                 The roofline tells you what kind of fix can help. A step on the slanted part gets faster only with fewer bytes: smaller weights (fp8,

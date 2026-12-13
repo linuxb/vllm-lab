@@ -98,7 +98,7 @@ export default function Lab04Page() {
                                                 <b>{g.matmulTflops} TFLOP/s</b> measured (an 8192 × 8192 matmul) ·{' '}
                                             </>
                                         ) : null}
-                                        {roofs.tflops} TFLOP/s datasheet
+                                        {roofs.sheet ? `${roofs.tflops} TFLOP/s datasheet` : 'no public datasheet'}
                                     </td>
                                 </tr>
                                 <tr>
@@ -109,7 +109,7 @@ export default function Lab04Page() {
                                                 <b>{fmtInt(g.copyGBs)} GB/s</b> measured (copying 1 GiB) ·{' '}
                                             </>
                                         ) : null}
-                                        {roofs.bwGBs} GB/s datasheet
+                                        {roofs.sheet ? `${roofs.bwGBs} GB/s datasheet` : 'no public datasheet'}
                                     </td>
                                 </tr>
                                 {g && (
@@ -160,7 +160,7 @@ export default function Lab04Page() {
                         </p>
                     </Card>
                 </div>
-                {g?.matmulClockMHz && g.maxClockMHz && g.powerLimitW && (
+                {roofs.sheet && g?.matmulClockMHz && g.maxClockMHz && g.powerLimitW && (
                     <Why>
                         <strong>Why this card stays below its datasheet.</strong> <b>Math:</b> the datasheet's {roofs.tflops} TFLOP/s assumes the
                         boost clock, {fmtInt(g.maxClockMHz)} MHz. During the matmul the card drew {g.matmulPowerW} W against its {g.powerLimitW} W

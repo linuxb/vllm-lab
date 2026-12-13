@@ -18,17 +18,17 @@ export interface Roofs {
     name: string;
     tflops: number;
     bwGBs: number;
+    sheet: boolean; // tflops/bwGBs come from a public datasheet; false: no datasheet, they are the measured roofs
     measured?: { tflops: number; bwGBs: number };
 }
 
 export function roofsOf(gpu?: GpuInfo): Roofs {
-    const sheet = (gpu && DATASHEET.find((d) => d.match.test(gpu.name))) ?? DEFAULT_GPU;
-    return {
-        name: gpu?.name ?? sheet.name,
-        tflops: sheet.tflops,
-        bwGBs: sheet.bwGBs,
-        measured: gpu ? { tflops: gpu.matmulTflops, bwGBs: gpu.copyGBs } : undefined,
-    };
+    const measured = gpu ? { tflops: gpu.matmulTflops, bwGBs: gpu.copyGBs } : undefined;
+    const sheet = gpu ? DATASHEET.find((d) => d.match.test(gpu.name)) : DEFAULT_GPU;
+    // A card with no public datasheet (AWS's A10G) gets no invented numbers: its measured roofs stand in.
+    if (!sheet && measured) return { name: gpu!.name, ...measured, sheet: false, measured };
+    const s = sheet ?? DEFAULT_GPU;
+    return { name: gpu?.name ?? s.name, tflops: s.tflops, bwGBs: s.bwGBs, sheet: true, measured };
 }
 
 /** The shortest a step can take: whichever is slower, moving the bytes or doing the math. */

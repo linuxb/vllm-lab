@@ -69,7 +69,7 @@ export function IdeaStep({ model, roofs }: { model: ModelShape; roofs: Roofs }) 
                     </Why>
                 </Card>
                 <Card
-                    title={`Try it: ${short(model.name)} on ${roofs.name} (datasheet numbers)`}
+                    title={`Try it: ${short(model.name)} on ${roofs.name} ${roofs.sheet ? '(datasheet numbers)' : '(measured on this card)'}`}
                     tools={
                         <Segmented
                             label="What shares the step"
