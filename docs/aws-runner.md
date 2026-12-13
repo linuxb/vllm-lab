@@ -43,6 +43,5 @@ protection for this instance.
 
 | Symptom | Cause | Fix |
 | --- | --- | --- |
-| `./lab aws start` fails with `SSL validation failed … scheduler.<region>.amazonaws.com … UNEXPECTED_EOF_WHILE_READING`, while EC2 and SSM calls work | a local proxy in fake-IP mode (the host resolves to `198.18.x.x`) drops TLS to the Scheduler endpoint | route `*.amazonaws.com` through a working proxy node or direct; `curl -s -o /dev/null -w "%{http_code}" https://scheduler.<region>.amazonaws.com/` must print an HTTP code, not `000` |
 | `SendCommand` fails with `InvalidInstanceId … not in a valid state` right after start | the SSM agent is not online yet | wait a minute after `running`, then retry |
 | `aws: [ERROR]: Your session has expired` | the `aws login` session ended | `aws login --profile <profile in build/aws/target.json>` |
