@@ -17,7 +17,7 @@ interface LabOnDisk extends Omit<LabSummary, 'measuredAt'> {
 /** sources/<name>/source.json */
 interface SourceMeta {
     description?: string;
-    runner: 'local' | 'ecs';
+    runner: 'local' | 'ecs' | 'aws';
     reference?: boolean;
     labs?: Record<string, { measuredAt: string; machine?: string }>;
 }

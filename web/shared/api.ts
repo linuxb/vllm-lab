@@ -11,7 +11,7 @@ export interface LabSummary {
 /** GET /api/source: the data source this server shows (sources/<name>/source.json). */
 export interface SourceInfo {
     name: string;
-    runner: 'local' | 'ecs'; // where `./lab NN --source NAME` measures: this machine, or the ECS GPU box
+    runner: 'local' | 'ecs' | 'aws'; // where `./lab NN --source NAME` measures
     description: string;
     reference: string; // name of the reference source, the fallback for anything this source lacks; '' when there is none
 }

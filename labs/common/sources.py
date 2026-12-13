@@ -20,7 +20,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2] / "sources"
 NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
-RUNNERS = ("local", "ecs")
+RUNNERS = ("local", "ecs", "aws")
 
 
 class SourceError(Exception):

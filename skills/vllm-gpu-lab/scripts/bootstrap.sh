@@ -12,7 +12,7 @@ fi
 exec > "$STATE/bootstrap.log" 2>&1
 finish() { code=$?; printf '%s\n' "$code" > "$STATE/bootstrap.exit"; }
 trap finish EXIT
-export CUDA_HOME=/usr/local/cuda-13.0
+export CUDA_HOME="${VLAB_CUDA_HOME:-/usr/local/cuda-13.0}"
 test -x "$CUDA_HOME/bin/nvcc"
 gpu_capability="$(nvidia-smi --query-gpu=compute_cap --format=csv,noheader | head -n 1)"
 gpu_major="${gpu_capability%.*}"
@@ -80,8 +80,8 @@ PY
 uv pip freeze --python "$PY" > "$STATE/requirements.resolved.txt"
 cp .gpu-source.json "$STATE/installed-source.json"
 cat > "$ROOT/env.sh" <<EOF
-export CUDA_HOME=/usr/local/cuda-13.0
-export PATH="$ROOT/tools:/usr/local/cuda-13.0/bin:$REPO/.venv/bin:\$PATH"
+export CUDA_HOME="$CUDA_HOME"
+export PATH="$ROOT/tools:$CUDA_HOME/bin:$REPO/.venv/bin:\$PATH"
 export HF_HOME="$HF_HOME"
 export UV_CACHE_DIR="$UV_CACHE_DIR"
 export VLLM_SRC="$REPO"

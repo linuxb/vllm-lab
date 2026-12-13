@@ -47,7 +47,7 @@ sources/<name>/
 }
 ```
 
-- **runner** says where the source's runs execute: `local` (this machine) or `ecs` (the GPU box, see [the GPU runner skill](skills/vllm-gpu-lab/SKILL.md)).
+- **runner** says where the source's runs execute: `local` (this machine), `ecs` (the GPU box, see [the GPU runner skill](skills/vllm-gpu-lab/SKILL.md)), or `aws` (see [AWS runner](docs/aws-runner.md)).
   It is fixed when you create the source, so one source never mixes machines.
 - **reference** marks at most one source. `./lab serve` without `--source` shows it, and every page falls back to it: a lab the served source
   never ran, or a section it could not produce (a Mac run of Lab 04 has no GPU timings), comes from the reference source, and its badge says

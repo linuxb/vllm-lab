@@ -53,6 +53,10 @@ run_probe() {
 }
 
 case "${1:-}" in
+    aws)
+        shift
+        exec "$PY" "$ROOT/scripts/aws_gpu.py" "$@"
+        ;;
     gpu)
         shift
         exec "$PY" "$GPU_LAB" --repo "$VLLM_ROOT" "$@"
@@ -103,6 +107,10 @@ case "${1:-}" in
             exit 0
         fi
         runner="$("$PY" "$SOURCES" runner "$source")" # a missing source stops here, with the list of sources
+        if [[ "$runner" == aws ]]; then
+            ((${#probe_args[@]} == 0)) || { echo 'AWS runs do not accept extra probe arguments.' >&2; exit 1; }
+            exec "$PY" "$ROOT/scripts/aws_gpu.py" run "$id" --source "$source"
+        fi
         if [[ "$runner" == ecs ]]; then
             ((${#probe_args[@]} == 0)) || {
                 echo "Probe arguments are not passed to ECS runs: ./lab $id --source $source" >&2
