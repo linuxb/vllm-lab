@@ -1,0 +1,48 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>
+@font-face{font-family:"Bricolage Grotesque";src:url("../../../web/public/fonts/BricolageGrotesque.ttf") format("truetype"),url("/fonts/BricolageGrotesque.ttf") format("truetype");font-weight:200 800}
+@font-face{font-family:"Cascadia Mono";src:url("../../../web/public/fonts/CascadiaMono.ttf") format("truetype"),url("/fonts/CascadiaMono.ttf") format("truetype");font-weight:200 700}
+body{margin:0;background:#fff}
+svg{display:block;font-family:"Bricolage Grotesque",system-ui,-apple-system,"PingFang SC","Hiragino Sans GB",sans-serif}
+.t{font-size:30px;font-weight:600;fill:#111827}
+.h{font-size:22px;font-weight:600;fill:#111827}
+.s{font-size:20px;fill:#1f2937}
+.m{font-size:17px;fill:#6b7280}
+.c{font-size:17px;fill:#1f2937;font-family:"Cascadia Mono",ui-monospace,"SF Mono",Menlo,monospace}
+.bt{fill:#1d4ed8}.ot{fill:#c2410c}
+.b{fill:#eff6ff;stroke:#2563eb;stroke-width:2}
+.B{fill:#2563eb;stroke:#2563eb;stroke-width:2}
+.o{fill:#fff7ed;stroke:#ea580c;stroke-width:2}
+.O{fill:#ea580c;stroke:#ea580c;stroke-width:2}
+.g{fill:#f3f4f6;stroke:#9ca3af;stroke-width:2}
+.w{fill:#fff;stroke:#9ca3af;stroke-width:2}
+.l{stroke:#374151;stroke-width:2;fill:none}
+.lb{stroke:#2563eb;stroke-width:2;fill:none}
+.lo{stroke:#ea580c;stroke-width:2;fill:none}
+.d{stroke-dasharray:6 5}
+</style></head><body>
+<svg width="1200" height="600" viewBox="0 0 1200 600" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<marker id="ak" viewBox="0 0 12 12" refX="11" refY="6" markerWidth="12" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M1,1 L11,6 L1,11" fill="none" stroke="#374151" stroke-width="2"/></marker>
+<marker id="ab" viewBox="0 0 12 12" refX="11" refY="6" markerWidth="12" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M1,1 L11,6 L1,11" fill="none" stroke="#2563eb" stroke-width="2"/></marker>
+<marker id="ao" viewBox="0 0 12 12" refX="11" refY="6" markerWidth="12" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M1,1 L11,6 L1,11" fill="none" stroke="#ea580c" stroke-width="2"/></marker>
+</defs>
+<rect width="1200" height="600" fill="#fff"/>
+<text x="600" y="52" text-anchor="middle" class="t">Front desk vs warehouse: one job per layer</text>
+<rect x="60" y="95" width="420" height="70" class="g"/><text x="270" y="138" text-anchor="middle" class="c">Scheduler</text>
+<rect x="60" y="195" width="420" height="70" class="b"/><text x="270" y="225" text-anchor="middle" class="c">KVCacheManager</text><text x="270" y="252" text-anchor="middle" class="m">front desk: works per request</text>
+<rect x="60" y="295" width="420" height="70" class="w"/><text x="270" y="325" text-anchor="middle" class="c">KVCacheCoordinator</text><text x="270" y="352" text-anchor="middle" class="m">coordinates the KV cache groups</text>
+<rect x="60" y="395" width="420" height="70" class="w"/><text x="270" y="425" text-anchor="middle" class="c">SingleTypeKVCacheManager</text><text x="270" y="452" text-anchor="middle" class="m">per attention type: Full / SlidingWindow / Mamba…</text>
+<rect x="60" y="495" width="420" height="70" class="o"/><text x="270" y="525" text-anchor="middle" class="c">BlockPool</text><text x="270" y="552" text-anchor="middle" class="m">warehouse: works per block</text>
+<line x1="270" y1="165" x2="270" y2="193" class="l" marker-end="url(#ak)"/>
+<line x1="270" y1="265" x2="270" y2="293" class="l" marker-end="url(#ak)"/>
+<line x1="270" y1="365" x2="270" y2="393" class="l" marker-end="url(#ak)"/>
+<line x1="270" y1="465" x2="270" y2="493" class="l" marker-end="url(#ak)"/>
+<text x="530" y="138" class="m">every step: who gets in, how many blocks</text>
+<text x="530" y="225" class="c">get_computed_blocks</text><text x="530" y="252" class="c">allocate_slots · free</text>
+<text x="530" y="325" class="c">find_longest_cache_hit</text><text x="530" y="352" class="c">cache_blocks</text>
+<text x="530" y="425" class="c">req_to_blocks</text><text x="530" y="452" class="m">one block table per request</text>
+<text x="530" y="525" class="c">get_cached_block · touch · get_new_blocks</text><text x="530" y="552" class="c">cache_full_blocks · free_blocks</text>
+</svg>
+</body></html>

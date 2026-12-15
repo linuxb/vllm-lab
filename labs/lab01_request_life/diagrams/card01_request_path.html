@@ -1,0 +1,64 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>
+@font-face{font-family:"Bricolage Grotesque";src:url("../../../web/public/fonts/BricolageGrotesque.ttf") format("truetype"),url("/fonts/BricolageGrotesque.ttf") format("truetype");font-weight:200 800}
+@font-face{font-family:"Cascadia Mono";src:url("../../../web/public/fonts/CascadiaMono.ttf") format("truetype"),url("/fonts/CascadiaMono.ttf") format("truetype");font-weight:200 700}
+body{margin:0;background:#fff}
+svg{display:block;font-family:"Bricolage Grotesque",system-ui,-apple-system,"PingFang SC","Hiragino Sans GB",sans-serif}
+.t{font-size:30px;font-weight:600;fill:#111827}
+.h{font-size:22px;font-weight:600;fill:#111827}
+.s{font-size:20px;fill:#1f2937}
+.m{font-size:17px;fill:#6b7280}
+.c{font-size:17px;fill:#1f2937;font-family:"Cascadia Mono",ui-monospace,"SF Mono",Menlo,monospace}
+.bt{fill:#1d4ed8}.ot{fill:#c2410c}
+.b{fill:#eff6ff;stroke:#2563eb;stroke-width:2}
+.B{fill:#2563eb;stroke:#2563eb;stroke-width:2}
+.o{fill:#fff7ed;stroke:#ea580c;stroke-width:2}
+.O{fill:#ea580c;stroke:#ea580c;stroke-width:2}
+.g{fill:#f3f4f6;stroke:#9ca3af;stroke-width:2}
+.w{fill:#fff;stroke:#9ca3af;stroke-width:2}
+.l{stroke:#374151;stroke-width:2;fill:none}
+.lb{stroke:#2563eb;stroke-width:2;fill:none}
+.lo{stroke:#ea580c;stroke-width:2;fill:none}
+.d{stroke-dasharray:6 5}
+</style></head><body>
+<svg width="1200" height="540" viewBox="0 0 1200 540" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<marker id="ak" viewBox="0 0 12 12" refX="11" refY="6" markerWidth="12" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M1,1 L11,6 L1,11" fill="none" stroke="#374151" stroke-width="2"/></marker>
+<marker id="ab" viewBox="0 0 12 12" refX="11" refY="6" markerWidth="12" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M1,1 L11,6 L1,11" fill="none" stroke="#2563eb" stroke-width="2"/></marker>
+<marker id="ao" viewBox="0 0 12 12" refX="11" refY="6" markerWidth="12" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M1,1 L11,6 L1,11" fill="none" stroke="#ea580c" stroke-width="2"/></marker>
+</defs>
+<rect width="1200" height="540" fill="#fff"/>
+<text x="600" y="52" text-anchor="middle" class="t">Life of a request: three roles, one loop</text>
+<rect x="30" y="100" width="300" height="290" class="g"/>
+<text x="180" y="140" text-anchor="middle" class="h">API server process</text>
+<text x="50" y="190" class="c">AsyncLLM.generate()</text>
+<text x="50" y="235" class="s">Tokenize: text → ids</text>
+<text x="50" y="280" class="s">Detokenize: ids → text</text>
+<text x="50" y="325" class="s">Stream back to the user</text>
+<rect x="440" y="100" width="320" height="290" class="b"/>
+<text x="600" y="140" text-anchor="middle" class="h">EngineCore process</text>
+<rect x="460" y="165" width="280" height="90" class="w"/>
+<text x="600" y="200" text-anchor="middle" class="c">Scheduler</text>
+<text x="600" y="232" text-anchor="middle" class="m">who runs, how many tokens</text>
+<rect x="460" y="275" width="280" height="90" class="w"/>
+<text x="600" y="310" text-anchor="middle" class="c">KVCacheManager</text>
+<text x="600" y="342" text-anchor="middle" class="m">hands out KV blocks</text>
+<rect x="870" y="100" width="300" height="290" class="g"/>
+<text x="1020" y="140" text-anchor="middle" class="h">GPU worker</text>
+<text x="890" y="190" class="s">Forward pass per plan</text>
+<text x="890" y="235" class="s">Sample the next token</text>
+<text x="890" y="280" class="s">Write new KV into blocks</text>
+<line x1="330" y1="200" x2="438" y2="200" class="l" marker-end="url(#ak)"/>
+<text x="384" y="188" text-anchor="middle" class="m">request</text>
+<line x1="440" y1="320" x2="332" y2="320" class="l" marker-end="url(#ak)"/>
+<text x="386" y="308" text-anchor="middle" class="m">new token</text>
+<line x1="760" y1="200" x2="868" y2="200" class="lb" marker-end="url(#ab)"/>
+<text x="814" y="188" text-anchor="middle" class="m">plan</text>
+<line x1="870" y1="320" x2="762" y2="320" class="lb" marker-end="url(#ab)"/>
+<text x="816" y="308" text-anchor="middle" class="m">samples</text>
+<rect x="30" y="420" width="1140" height="90" class="w"/>
+<text x="600" y="458" text-anchor="middle" class="s">EngineCore busy loop: schedule() → forward → update_from_output() → next step</text>
+<text x="600" y="490" text-anchor="middle" class="m">Every step re-picks who rides along: continuous batching</text>
+</svg>
+</body></html>

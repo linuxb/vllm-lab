@@ -1,0 +1,57 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>
+@font-face{font-family:"Bricolage Grotesque";src:url("../../../web/public/fonts/BricolageGrotesque.ttf") format("truetype"),url("/fonts/BricolageGrotesque.ttf") format("truetype");font-weight:200 800}
+@font-face{font-family:"Cascadia Mono";src:url("../../../web/public/fonts/CascadiaMono.ttf") format("truetype"),url("/fonts/CascadiaMono.ttf") format("truetype");font-weight:200 700}
+body{margin:0;background:#fff}
+svg{display:block;font-family:"Bricolage Grotesque",system-ui,-apple-system,"PingFang SC","Hiragino Sans GB",sans-serif}
+.t{font-size:30px;font-weight:600;fill:#111827}
+.h{font-size:22px;font-weight:600;fill:#111827}
+.s{font-size:20px;fill:#1f2937}
+.m{font-size:17px;fill:#6b7280}
+.c{font-size:17px;fill:#1f2937;font-family:"Cascadia Mono",ui-monospace,"SF Mono",Menlo,monospace}
+.bt{fill:#1d4ed8}.ot{fill:#c2410c}
+.b{fill:#eff6ff;stroke:#2563eb;stroke-width:2}
+.B{fill:#2563eb;stroke:#2563eb;stroke-width:2}
+.o{fill:#fff7ed;stroke:#ea580c;stroke-width:2}
+.O{fill:#ea580c;stroke:#ea580c;stroke-width:2}
+.g{fill:#f3f4f6;stroke:#9ca3af;stroke-width:2}
+.w{fill:#fff;stroke:#9ca3af;stroke-width:2}
+.l{stroke:#374151;stroke-width:2;fill:none}
+.lb{stroke:#2563eb;stroke-width:2;fill:none}
+.lo{stroke:#ea580c;stroke-width:2;fill:none}
+.d{stroke-dasharray:6 5}
+</style></head><body>
+<svg width="1200" height="500" viewBox="0 0 1200 500" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<marker id="ak" viewBox="0 0 12 12" refX="11" refY="6" markerWidth="12" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M1,1 L11,6 L1,11" fill="none" stroke="#374151" stroke-width="2"/></marker>
+<marker id="ab" viewBox="0 0 12 12" refX="11" refY="6" markerWidth="12" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M1,1 L11,6 L1,11" fill="none" stroke="#2563eb" stroke-width="2"/></marker>
+<marker id="ao" viewBox="0 0 12 12" refX="11" refY="6" markerWidth="12" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M1,1 L11,6 L1,11" fill="none" stroke="#ea580c" stroke-width="2"/></marker>
+</defs>
+<rect width="1200" height="500" fill="#fff"/>
+<text x="600" y="52" text-anchor="middle" class="t">#74304: the lookup stops at the first missing block</text>
+<text x="60" y="110" class="m">A 100-block prefix (block_size = 16)</text>
+<rect x="60" y="130" width="90" height="64" class="B"/><text x="105" y="169" text-anchor="middle" class="m" style="fill:#fff">0 hit</text>
+<rect x="160" y="130" width="90" height="64" class="O"/><text x="205" y="169" text-anchor="middle" class="m" style="fill:#fff">1 miss</text>
+<rect x="260" y="130" width="90" height="64" class="g"/><text x="305" y="169" text-anchor="middle" class="m">2</text>
+<rect x="360" y="130" width="90" height="64" class="g"/><text x="405" y="169" text-anchor="middle" class="m">3</text>
+<rect x="460" y="130" width="90" height="64" class="g"/><text x="505" y="169" text-anchor="middle" class="m">4</text>
+<rect x="560" y="130" width="90" height="64" class="g"/><text x="605" y="169" text-anchor="middle" class="m">5</text>
+<rect x="660" y="130" width="90" height="64" class="g"/><text x="705" y="169" text-anchor="middle" class="m">6</text>
+<rect x="760" y="130" width="90" height="64" class="g"/><text x="805" y="169" text-anchor="middle" class="m">7</text>
+<rect x="860" y="130" width="90" height="64" class="g"/><text x="905" y="169" text-anchor="middle" class="m">8</text>
+<rect x="960" y="130" width="90" height="64" class="g"/><text x="1005" y="169" text-anchor="middle" class="m">9</text>
+<text x="1080" y="169" text-anchor="middle" class="s">… 99</text>
+<text x="205" y="232" text-anchor="middle" class="s" style="fill:#c2410c">lookup stops here</text>
+<line x1="260" y1="250" x2="1120" y2="250" class="l d"/>
+<text x="690" y="285" text-anchor="middle" class="m">Blocks 2–99 are still in the cache, yet never read</text>
+<rect x="60" y="320" width="520" height="130" class="o"/>
+<text x="80" y="360" class="h">Today</text>
+<text x="80" y="398" class="s">16 tokens hit</text>
+<text x="80" y="432" class="s" style="fill:#c2410c">1584 tokens recomputed</text>
+<rect x="620" y="320" width="520" height="130" class="b"/>
+<text x="640" y="360" class="h">RFC: skip the hole</text>
+<text x="640" y="398" class="s">1584 tokens hit</text>
+<text x="640" y="432" class="s" style="fill:#1d4ed8">only block 1's 16 tokens recomputed</text>
+</svg>
+</body></html>

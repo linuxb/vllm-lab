@@ -1,0 +1,54 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>
+@font-face{font-family:"Bricolage Grotesque";src:url("../../../web/public/fonts/BricolageGrotesque.ttf") format("truetype"),url("/fonts/BricolageGrotesque.ttf") format("truetype");font-weight:200 800}
+@font-face{font-family:"Cascadia Mono";src:url("../../../web/public/fonts/CascadiaMono.ttf") format("truetype"),url("/fonts/CascadiaMono.ttf") format("truetype");font-weight:200 700}
+body{margin:0;background:#fff}
+svg{display:block;font-family:"Bricolage Grotesque",system-ui,-apple-system,"PingFang SC","Hiragino Sans GB",sans-serif}
+.t{font-size:30px;font-weight:600;fill:#111827}
+.h{font-size:22px;font-weight:600;fill:#111827}
+.s{font-size:20px;fill:#1f2937}
+.m{font-size:17px;fill:#6b7280}
+.c{font-size:17px;fill:#1f2937;font-family:"Cascadia Mono",ui-monospace,"SF Mono",Menlo,monospace}
+.bt{fill:#1d4ed8}.ot{fill:#c2410c}
+.b{fill:#eff6ff;stroke:#2563eb;stroke-width:2}
+.B{fill:#2563eb;stroke:#2563eb;stroke-width:2}
+.o{fill:#fff7ed;stroke:#ea580c;stroke-width:2}
+.O{fill:#ea580c;stroke:#ea580c;stroke-width:2}
+.g{fill:#f3f4f6;stroke:#9ca3af;stroke-width:2}
+.w{fill:#fff;stroke:#9ca3af;stroke-width:2}
+.l{stroke:#374151;stroke-width:2;fill:none}
+.lb{stroke:#2563eb;stroke-width:2;fill:none}
+.lo{stroke:#ea580c;stroke-width:2;fill:none}
+.d{stroke-dasharray:6 5}
+</style></head><body>
+<svg width="1200" height="520" viewBox="0 0 1200 520" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<marker id="ak" viewBox="0 0 12 12" refX="11" refY="6" markerWidth="12" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M1,1 L11,6 L1,11" fill="none" stroke="#374151" stroke-width="2"/></marker>
+<marker id="ab" viewBox="0 0 12 12" refX="11" refY="6" markerWidth="12" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M1,1 L11,6 L1,11" fill="none" stroke="#2563eb" stroke-width="2"/></marker>
+<marker id="ao" viewBox="0 0 12 12" refX="11" refY="6" markerWidth="12" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M1,1 L11,6 L1,11" fill="none" stroke="#ea580c" stroke-width="2"/></marker>
+</defs>
+<rect width="1200" height="520" fill="#fff"/>
+<text x="600" y="52" text-anchor="middle" class="t">Free queue = an LRU doubly linked list: the head goes first</text>
+<text x="60" y="140" class="m">head</text><text x="1140" y="140" text-anchor="end" class="m">tail</text>
+<rect x="60" y="160" width="100" height="60" class="w"/><text x="110" y="197" text-anchor="middle" class="m" >no hash</text>
+<rect x="168" y="160" width="100" height="60" class="w"/><text x="218" y="197" text-anchor="middle" class="m" >no hash</text>
+<rect x="276" y="160" width="100" height="60" class="g"/><text x="326" y="197" text-anchor="middle" class="m" >old</text>
+<rect x="384" y="160" width="100" height="60" class="g"/><text x="434" y="197" text-anchor="middle" class="m" >old</text>
+<rect x="492" y="160" width="100" height="60" class="g"/><text x="542" y="197" text-anchor="middle" class="m" >cached</text>
+<rect x="600" y="160" width="100" height="60" class="g"/><text x="650" y="197" text-anchor="middle" class="m" >cached</text>
+<rect x="708" y="160" width="100" height="60" class="g"/><text x="758" y="197" text-anchor="middle" class="m" >cached</text>
+<rect x="816" y="160" width="100" height="60" class="B"/><text x="866" y="197" text-anchor="middle" class="m" style="fill:#fff">R·b2</text>
+<rect x="924" y="160" width="100" height="60" class="B"/><text x="974" y="197" text-anchor="middle" class="m" style="fill:#fff">R·b1</text>
+<rect x="1032" y="160" width="100" height="60" class="B"/><text x="1082" y="197" text-anchor="middle" class="m" style="fill:#fff">R·b0</text>
+<polyline points="110,280 110,224" class="l" marker-end="url(#ak)"/>
+<text x="60" y="305" class="m">Partial tail blocks (no hash)</text><text x="60" y="330" class="m">go to the head, reused first</text>
+<polyline points="1000,110 1000,156" class="lb" marker-end="url(#ab)"/>
+<text x="700" y="100" class="m" style="fill:#1d4ed8">Request R ends: b0 b1 b2 appended in reverse</text>
+<line x1="58" y1="190" x2="14" y2="190" class="lo" marker-end="url(#ao)"/>
+<text x="330" y="258" class="m" style="fill:#c2410c">get_new_blocks pops from the head: taking a hashed block = eviction</text>
+<rect x="40" y="370" width="1120" height="120" class="g"/>
+<text x="60" y="410" class="s">Why reverse? Drop the chain tail b2 first: lose b0, and b1, b2 become unreachable</text>
+<text x="60" y="450" class="s">touch unlinks from the middle in O(1): a hand-rolled list, not a Python deque</text>
+</svg>
+</body></html>

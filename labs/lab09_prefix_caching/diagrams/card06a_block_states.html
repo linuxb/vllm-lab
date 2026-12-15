@@ -1,0 +1,49 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>
+@font-face{font-family:"Bricolage Grotesque";src:url("../../../web/public/fonts/BricolageGrotesque.ttf") format("truetype"),url("/fonts/BricolageGrotesque.ttf") format("truetype");font-weight:200 800}
+@font-face{font-family:"Cascadia Mono";src:url("../../../web/public/fonts/CascadiaMono.ttf") format("truetype"),url("/fonts/CascadiaMono.ttf") format("truetype");font-weight:200 700}
+body{margin:0;background:#fff}
+svg{display:block;font-family:"Bricolage Grotesque",system-ui,-apple-system,"PingFang SC","Hiragino Sans GB",sans-serif}
+.t{font-size:30px;font-weight:600;fill:#111827}
+.h{font-size:22px;font-weight:600;fill:#111827}
+.s{font-size:20px;fill:#1f2937}
+.m{font-size:17px;fill:#6b7280}
+.c{font-size:17px;fill:#1f2937;font-family:"Cascadia Mono",ui-monospace,"SF Mono",Menlo,monospace}
+.bt{fill:#1d4ed8}.ot{fill:#c2410c}
+.b{fill:#eff6ff;stroke:#2563eb;stroke-width:2}
+.B{fill:#2563eb;stroke:#2563eb;stroke-width:2}
+.o{fill:#fff7ed;stroke:#ea580c;stroke-width:2}
+.O{fill:#ea580c;stroke:#ea580c;stroke-width:2}
+.g{fill:#f3f4f6;stroke:#9ca3af;stroke-width:2}
+.w{fill:#fff;stroke:#9ca3af;stroke-width:2}
+.l{stroke:#374151;stroke-width:2;fill:none}
+.lb{stroke:#2563eb;stroke-width:2;fill:none}
+.lo{stroke:#ea580c;stroke-width:2;fill:none}
+.d{stroke-dasharray:6 5}
+</style></head><body>
+<svg width="1200" height="560" viewBox="0 0 1200 560" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<marker id="ak" viewBox="0 0 12 12" refX="11" refY="6" markerWidth="12" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M1,1 L11,6 L1,11" fill="none" stroke="#374151" stroke-width="2"/></marker>
+<marker id="ab" viewBox="0 0 12 12" refX="11" refY="6" markerWidth="12" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M1,1 L11,6 L1,11" fill="none" stroke="#2563eb" stroke-width="2"/></marker>
+<marker id="ao" viewBox="0 0 12 12" refX="11" refY="6" markerWidth="12" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M1,1 L11,6 L1,11" fill="none" stroke="#ea580c" stroke-width="2"/></marker>
+</defs>
+<rect width="1200" height="560" fill="#fff"/>
+<text x="600" y="52" text-anchor="middle" class="t">The three states of a block</text>
+<rect x="40" y="150" width="280" height="140" class="b"/>
+<text x="180" y="195" text-anchor="middle" class="h">In use</text><text x="180" y="232" text-anchor="middle" class="c">ref_cnt ≥ 1</text><text x="180" y="265" text-anchor="middle" class="m">a request is reading it</text>
+<rect x="460" y="150" width="280" height="140" class="w"/>
+<text x="600" y="195" text-anchor="middle" class="h">Free, hash kept</text><text x="600" y="232" text-anchor="middle" class="c">ref_cnt = 0</text><text x="600" y="265" text-anchor="middle" class="m">in the free queue, still hittable</text>
+<rect x="880" y="150" width="280" height="140" class="o"/>
+<text x="1020" y="195" text-anchor="middle" class="h">Evicted</text><text x="1020" y="232" text-anchor="middle" class="m">hash entry removed</text><text x="1020" y="265" text-anchor="middle" class="m">content dropped, ready to reuse</text>
+<line x1="320" y1="190" x2="458" y2="190" class="l" marker-end="url(#ak)"/><text x="389" y="178" text-anchor="middle" class="c">free</text>
+<line x1="460" y1="255" x2="322" y2="255" class="lb" marker-end="url(#ab)"/><text x="391" y="282" text-anchor="middle" class="c" style="fill:#1d4ed8">touch</text>
+<line x1="740" y1="220" x2="878" y2="220" class="lo" marker-end="url(#ao)"/><text x="809" y="208" text-anchor="middle" class="c" style="fill:#c2410c">popleft</text>
+<polyline points="1020,290 1020,340 180,340 180,292" class="l" marker-end="url(#ak)"/>
+<text x="600" y="330" text-anchor="middle" class="m">get_new_blocks hands it to a new request (ref_cnt = 1)</text>
+<rect x="40" y="380" width="1120" height="150" class="g"/>
+<text x="60" y="418" class="s">free: a request ends, ref_cnt − 1; at 0 it joins the free queue, hash kept</text>
+<text x="60" y="458" class="s" style="fill:#1d4ed8">touch: a new request hits it, unlink it from the queue, ref_cnt + 1 (revived)</text>
+<text x="60" y="498" class="s" style="fill:#c2410c">popleft: take a new block from the head; if hashed, drop its entry first (eviction)</text>
+</svg>
+</body></html>
