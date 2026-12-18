@@ -75,7 +75,8 @@ Labs 01–03 only drive CPU code, so their data is the same on any machine; Lab 
 
 The order follows how modern distributed inference grew: one engine's KV cache and scheduler, then several instances behind a KV-aware router,
 then prefill/decode disaggregation and a shared KV pool. Lab numbers stay as they were, so links keep working; the order you work in is the
-order of the tracks. Most of the time goes into the vLLM source and PRs, and every track except Track 2 runs on this Mac.
+order of the tracks. Most of the time goes into probes, the vLLM source and PRs: a new page reuses `web/src/components/` and its boilerplate
+is written with AI help. Every track except Track 2 runs on this Mac.
 
 | Track | # | Lab | Runs on | Status |
 | --- | --- | --- | --- | --- |
