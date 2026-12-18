@@ -91,7 +91,7 @@ is written with AI help. Every track except Track 2 runs on this Mac.
 | 3 · Q2 | 10A | KV connectors and the prefill/decode split (core): the `KVConnectorBase_V1` interface, multi-tier KV offload (CPU DRAM / NVMe), the async transfer state machine between prefill and decode. **Cluster Ext B** (optional): mock prefill and decode nodes as two processes (or coroutines) on the Mac, with injected network delay, timeouts and aborts, to reproduce leaked block references, orphan block cleanup and backpressure limits behind a transfer layer like NIXL, Mooncake Store or LMCache | Mac (+ GPU optional) | planned |
 | 3 · Q2 | 10B | Hybrid-model KV (optional, does not block 10A): SSM / Mamba layers next to attention, and the KV cache group abstraction (`KVCacheGroupSpec`) | Mac | planned |
 | 3 · late Q2 | 08 | Speculative decoding meets the scheduler: spec tokens, lookahead slots, rolling back KV; an extra if there is time left | Mac | planned |
-| Alongside | 11 | Contribution map: after each of 09, 07 and 10A, scan the last 30 days of issues and reproduce candidates with `VLLM_SRC=... ./lab NN --source pr-xxx` as evidence for a PR (draft in Chinese: [docs/contributing.md](docs/contributing.md)) | — | draft |
+| Alongside | 11 | Contribution map: after each of 09, 07 and 10A, scan the last 30 days of issues and reproduce candidates with `VLLM_SRC=... ./lab NN --source pr-xxx` as evidence for a PR (draft: [docs/contributing.md](docs/contributing.md)) | — | draft |
 
 ### Cluster Reading & Modeling
 
