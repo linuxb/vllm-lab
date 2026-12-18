@@ -1,0 +1,76 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>
+@font-face{font-family:"Bricolage Grotesque";src:url("../../../web/public/fonts/BricolageGrotesque.ttf") format("truetype"),url("/fonts/BricolageGrotesque.ttf") format("truetype");font-weight:200 800}
+@font-face{font-family:"Cascadia Mono";src:url("../../../web/public/fonts/CascadiaMono.ttf") format("truetype"),url("/fonts/CascadiaMono.ttf") format("truetype");font-weight:200 700}
+body{margin:0;background:#fff}
+svg{display:block;font-family:"Bricolage Grotesque",system-ui,-apple-system,"PingFang SC","Hiragino Sans GB",sans-serif}
+.t{font-size:30px;font-weight:600;fill:#111827}
+.h{font-size:22px;font-weight:600;fill:#111827}
+.s{font-size:20px;fill:#1f2937}
+.m{font-size:17px;fill:#6b7280}
+.k{font-size:17px;fill:#1f2937}
+.c{font-size:17px;fill:#1f2937;font-family:"Cascadia Mono",ui-monospace,"SF Mono",Menlo,monospace}
+.wt{fill:#fff}.bt{fill:#1d4ed8}.ot{fill:#c2410c}.gt{fill:#047857}
+.b{fill:#eff6ff;stroke:#2563eb;stroke-width:2}
+.B{fill:#2563eb;stroke:#2563eb;stroke-width:2}
+.o{fill:#fff7ed;stroke:#ea580c;stroke-width:2}
+.O{fill:#ea580c;stroke:#ea580c;stroke-width:2}
+.gr{fill:#ecfdf5;stroke:#059669;stroke-width:2}
+.g{fill:#f3f4f6;stroke:#9ca3af;stroke-width:2}
+.w{fill:#fff;stroke:#9ca3af;stroke-width:2}
+.l{stroke:#374151;stroke-width:2;fill:none}
+.lb{stroke:#2563eb;stroke-width:2;fill:none}
+.lo{stroke:#ea580c;stroke-width:2;fill:none}
+.d{stroke-dasharray:6 5}
+</style></head><body>
+<svg width="1200" height="530" viewBox="0 0 1200 530" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<marker id="ak" viewBox="0 0 12 12" refX="11" refY="6" markerWidth="12" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M1,1 L11,6 L1,11" fill="none" stroke="#374151" stroke-width="2"/></marker>
+<marker id="ab" viewBox="0 0 12 12" refX="11" refY="6" markerWidth="12" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M1,1 L11,6 L1,11" fill="none" stroke="#2563eb" stroke-width="2"/></marker>
+<marker id="ao" viewBox="0 0 12 12" refX="11" refY="6" markerWidth="12" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M1,1 L11,6 L1,11" fill="none" stroke="#ea580c" stroke-width="2"/></marker>
+</defs>
+<rect width="1200" height="530" fill="#fff"/>
+<text x="600" y="52" text-anchor="middle" class="t">One schedule() call under the priority policy</text>
+<rect x="40" y="100" width="250" height="160" class="b"/>
+<text x="165.0" y="150.0" text-anchor="middle" class="k">A (priority 2)</text>
+<text x="165.0" y="174.0" text-anchor="middle" class="k">scheduled:</text>
+<text x="165.0" y="198.0" text-anchor="middle" class="c">cache_blocks</text>
+<text x="165.0" y="222.0" text-anchor="middle" class="k">registers hashes</text>
+<text x="54" y="124" text-anchor="start" class="h">1</text>
+<polyline points="290,180 328,180" class="l" marker-end="url(#ak)"/>
+<rect x="330" y="100" width="250" height="160" class="b"/>
+<text x="455.0" y="150.0" text-anchor="middle" class="k">B (priority 0)</text>
+<text x="455.0" y="174.0" text-anchor="middle" class="k">needs blocks:</text>
+<text x="455.0" y="198.0" text-anchor="middle" class="c">allocate_slots</text>
+<text x="455.0" y="222.0" text-anchor="middle" class="k">returns None</text>
+<text x="344" y="124" text-anchor="start" class="h">2</text>
+<polyline points="580,180 618,180" class="l" marker-end="url(#ak)"/>
+<rect x="620" y="100" width="250" height="160" class="o"/>
+<text x="745.0" y="150.0" text-anchor="middle" class="k">victim = A</text>
+<text x="745.0" y="174.0" text-anchor="middle" class="k">(largest priority),</text>
+<text x="745.0" y="198.0" text-anchor="middle" class="k">already in this</text>
+<text x="745.0" y="222.0" text-anchor="middle" class="k">step's plan</text>
+<text x="634" y="124" text-anchor="start" class="h">3</text>
+<polyline points="870,180 908,180" class="l" marker-end="url(#ak)"/>
+<rect x="910" y="100" width="250" height="160" class="gr"/>
+<text x="1035.0" y="150.0" text-anchor="middle" class="k">undo A:</text>
+<text x="1035.0" y="174.0" text-anchor="middle" class="k">refund budgets,</text>
+<text x="1035.0" y="198.0" text-anchor="middle" class="k">drop new blocks,</text>
+<text x="1035.0" y="222.0" text-anchor="middle" class="c">evict_uncomputed</text>
+<text x="924" y="124" text-anchor="start" class="h">4</text>
+<text x="40" y="320" text-anchor="start" class="h">The hash table entry for A's new full block</text>
+<rect x="40" y="340" width="520" height="70" class="w"/>
+<text x="300.0" y="381.0" text-anchor="middle" class="c">h7 → block 42   (KV not written yet)</text>
+<rect x="620" y="300" width="520" height="80" class="o"/>
+<text x="880.0" y="334.0" text-anchor="middle" class="k ot">Before #73405: block 42 stays cached;</text>
+<text x="880.0" y="358.0" text-anchor="middle" class="k">a later request hits it and reads garbage</text>
+<rect x="620" y="400" width="520" height="80" class="gr"/>
+<text x="880.0" y="434.0" text-anchor="middle" class="k gt">After #73405: block 42 is evicted</text>
+<text x="880.0" y="458.0" text-anchor="middle" class="k">because A never ran its forward pass</text>
+<polyline points="560,375 590,375 590,340 618,340" class="lo" marker-end="url(#ao)"/>
+<polyline points="560,375 590,375 590,440 618,440" class="l" marker-end="url(#ak)"/>
+<text x="40" y="470" text-anchor="start" class="m">FCFS never needs this: its victim, running[-1],</text>
+<text x="40" y="494" text-anchor="start" class="m">has not been scheduled yet in this step.</text>
+</svg>
+</body></html>

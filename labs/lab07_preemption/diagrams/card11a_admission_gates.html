@@ -1,0 +1,74 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>
+@font-face{font-family:"Bricolage Grotesque";src:url("../../../web/public/fonts/BricolageGrotesque.ttf") format("truetype"),url("/fonts/BricolageGrotesque.ttf") format("truetype");font-weight:200 800}
+@font-face{font-family:"Cascadia Mono";src:url("../../../web/public/fonts/CascadiaMono.ttf") format("truetype"),url("/fonts/CascadiaMono.ttf") format("truetype");font-weight:200 700}
+body{margin:0;background:#fff}
+svg{display:block;font-family:"Bricolage Grotesque",system-ui,-apple-system,"PingFang SC","Hiragino Sans GB",sans-serif}
+.t{font-size:30px;font-weight:600;fill:#111827}
+.h{font-size:22px;font-weight:600;fill:#111827}
+.s{font-size:20px;fill:#1f2937}
+.m{font-size:17px;fill:#6b7280}
+.k{font-size:17px;fill:#1f2937}
+.c{font-size:17px;fill:#1f2937;font-family:"Cascadia Mono",ui-monospace,"SF Mono",Menlo,monospace}
+.wt{fill:#fff}.bt{fill:#1d4ed8}.ot{fill:#c2410c}.gt{fill:#047857}
+.b{fill:#eff6ff;stroke:#2563eb;stroke-width:2}
+.B{fill:#2563eb;stroke:#2563eb;stroke-width:2}
+.o{fill:#fff7ed;stroke:#ea580c;stroke-width:2}
+.O{fill:#ea580c;stroke:#ea580c;stroke-width:2}
+.gr{fill:#ecfdf5;stroke:#059669;stroke-width:2}
+.g{fill:#f3f4f6;stroke:#9ca3af;stroke-width:2}
+.w{fill:#fff;stroke:#9ca3af;stroke-width:2}
+.l{stroke:#374151;stroke-width:2;fill:none}
+.lb{stroke:#2563eb;stroke-width:2;fill:none}
+.lo{stroke:#ea580c;stroke-width:2;fill:none}
+.d{stroke-dasharray:6 5}
+</style></head><body>
+<svg width="1200" height="560" viewBox="0 0 1200 560" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<marker id="ak" viewBox="0 0 12 12" refX="11" refY="6" markerWidth="12" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M1,1 L11,6 L1,11" fill="none" stroke="#374151" stroke-width="2"/></marker>
+<marker id="ab" viewBox="0 0 12 12" refX="11" refY="6" markerWidth="12" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M1,1 L11,6 L1,11" fill="none" stroke="#2563eb" stroke-width="2"/></marker>
+<marker id="ao" viewBox="0 0 12 12" refX="11" refY="6" markerWidth="12" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M1,1 L11,6 L1,11" fill="none" stroke="#ea580c" stroke-width="2"/></marker>
+</defs>
+<rect width="1200" height="560" fill="#fff"/>
+<text x="600" y="52" text-anchor="middle" class="t">Four gates between WAITING and RUNNING</text>
+<rect x="30" y="140" width="140" height="110" class="g"/>
+<text x="100.0" y="189.0" text-anchor="middle" class="k">Waiting</text>
+<text x="100.0" y="213.0" text-anchor="middle" class="k">queue head</text>
+<rect x="200" y="130" width="180" height="130" class="b"/>
+<text x="290.0" y="177.0" text-anchor="middle" class="h bt">Gate 1</text>
+<text x="290.0" y="201.0" text-anchor="middle" class="k">nobody preempted</text>
+<text x="290.0" y="225.0" text-anchor="middle" class="k">in this step</text>
+<rect x="410" y="130" width="180" height="130" class="b"/>
+<text x="500.0" y="177.0" text-anchor="middle" class="h bt">Gate 2</text>
+<text x="500.0" y="201.0" text-anchor="middle" class="k">running count</text>
+<text x="500.0" y="225.0" text-anchor="middle" class="k">below the cap</text>
+<rect x="620" y="130" width="180" height="130" class="b"/>
+<text x="710.0" y="177.0" text-anchor="middle" class="h bt">Gate 3</text>
+<text x="710.0" y="201.0" text-anchor="middle" class="k">token budget</text>
+<text x="710.0" y="225.0" text-anchor="middle" class="k">left this step</text>
+<rect x="830" y="130" width="180" height="130" class="b"/>
+<text x="920.0" y="177.0" text-anchor="middle" class="h bt">Gate 4</text>
+<text x="920.0" y="201.0" text-anchor="middle" class="k">known tokens +</text>
+<text x="920.0" y="225.0" text-anchor="middle" class="k">watermark fit</text>
+<rect x="1040" y="140" width="130" height="110" class="B"/>
+<text x="1105.0" y="201.0" text-anchor="middle" class="k wt">RUNNING</text>
+<polyline points="170,195 198,195" class="l" marker-end="url(#ak)"/>
+<polyline points="380,195 408,195" class="l" marker-end="url(#ak)"/>
+<polyline points="590,195 618,195" class="l" marker-end="url(#ak)"/>
+<polyline points="800,195 828,195" class="l" marker-end="url(#ak)"/>
+<polyline points="1010,195 1038,195" class="l" marker-end="url(#ak)"/>
+<rect x="200" y="380" width="810" height="70" class="o"/>
+<text x="605.0" y="421.0" text-anchor="middle" class="k ot">Stop admitting new requests for the rest of this step</text>
+<polyline points="290,260 290,378" class="lo" marker-end="url(#ao)"/>
+<text x="300" y="325" text-anchor="start" class="m">yes</text>
+<polyline points="500,260 500,378" class="lo" marker-end="url(#ao)"/>
+<text x="510" y="325" text-anchor="start" class="m">no</text>
+<polyline points="710,260 710,378" class="lo" marker-end="url(#ao)"/>
+<text x="720" y="325" text-anchor="start" class="m">no</text>
+<polyline points="920,260 920,378" class="lo" marker-end="url(#ao)"/>
+<text x="930" y="325" text-anchor="start" class="m">no</text>
+<text x="30" y="500" text-anchor="start" class="m">Cap: max_num_active_seqs (default max_num_seqs) · scheduler_reserve_full_isl = True · watermark = 0.0 (off)</text>
+<text x="30" y="528" text-anchor="start" class="m">Gate 4 counts the prompt plus output so far, not the output still to come.</text>
+</svg>
+</body></html>

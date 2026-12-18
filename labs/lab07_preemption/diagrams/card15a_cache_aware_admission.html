@@ -1,0 +1,74 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>
+@font-face{font-family:"Bricolage Grotesque";src:url("../../../web/public/fonts/BricolageGrotesque.ttf") format("truetype"),url("/fonts/BricolageGrotesque.ttf") format("truetype");font-weight:200 800}
+@font-face{font-family:"Cascadia Mono";src:url("../../../web/public/fonts/CascadiaMono.ttf") format("truetype"),url("/fonts/CascadiaMono.ttf") format("truetype");font-weight:200 700}
+body{margin:0;background:#fff}
+svg{display:block;font-family:"Bricolage Grotesque",system-ui,-apple-system,"PingFang SC","Hiragino Sans GB",sans-serif}
+.t{font-size:30px;font-weight:600;fill:#111827}
+.h{font-size:22px;font-weight:600;fill:#111827}
+.s{font-size:20px;fill:#1f2937}
+.m{font-size:17px;fill:#6b7280}
+.k{font-size:17px;fill:#1f2937}
+.c{font-size:17px;fill:#1f2937;font-family:"Cascadia Mono",ui-monospace,"SF Mono",Menlo,monospace}
+.wt{fill:#fff}.bt{fill:#1d4ed8}.ot{fill:#c2410c}.gt{fill:#047857}
+.b{fill:#eff6ff;stroke:#2563eb;stroke-width:2}
+.B{fill:#2563eb;stroke:#2563eb;stroke-width:2}
+.o{fill:#fff7ed;stroke:#ea580c;stroke-width:2}
+.O{fill:#ea580c;stroke:#ea580c;stroke-width:2}
+.gr{fill:#ecfdf5;stroke:#059669;stroke-width:2}
+.g{fill:#f3f4f6;stroke:#9ca3af;stroke-width:2}
+.w{fill:#fff;stroke:#9ca3af;stroke-width:2}
+.l{stroke:#374151;stroke-width:2;fill:none}
+.lb{stroke:#2563eb;stroke-width:2;fill:none}
+.lo{stroke:#ea580c;stroke-width:2;fill:none}
+.d{stroke-dasharray:6 5}
+</style></head><body>
+<svg width="1200" height="500" viewBox="0 0 1200 500" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<marker id="ak" viewBox="0 0 12 12" refX="11" refY="6" markerWidth="12" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M1,1 L11,6 L1,11" fill="none" stroke="#374151" stroke-width="2"/></marker>
+<marker id="ab" viewBox="0 0 12 12" refX="11" refY="6" markerWidth="12" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M1,1 L11,6 L1,11" fill="none" stroke="#2563eb" stroke-width="2"/></marker>
+<marker id="ao" viewBox="0 0 12 12" refX="11" refY="6" markerWidth="12" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M1,1 L11,6 L1,11" fill="none" stroke="#ea580c" stroke-width="2"/></marker>
+</defs>
+<rect width="1200" height="500" fill="#fff"/>
+<text x="600" y="52" text-anchor="middle" class="t">Cache-aware admission: look a few requests ahead</text>
+<text x="60" y="112" text-anchor="start" class="h">Waiting queue in arrival order</text>
+<rect x="60" y="130" width="180" height="70" class="w"/>
+<text x="150.0" y="159.0" text-anchor="middle" class="k">C1</text>
+<text x="150.0" y="183.0" text-anchor="middle" class="m">0 cached</text>
+<rect x="270" y="130" width="180" height="70" class="b"/>
+<text x="360.0" y="159.0" text-anchor="middle" class="k">H1</text>
+<text x="360.0" y="183.0" text-anchor="middle" class="m">1900 cached</text>
+<rect x="480" y="130" width="180" height="70" class="w"/>
+<text x="570.0" y="159.0" text-anchor="middle" class="k">C2</text>
+<text x="570.0" y="183.0" text-anchor="middle" class="m">0 cached</text>
+<rect x="690" y="130" width="180" height="70" class="b"/>
+<text x="780.0" y="159.0" text-anchor="middle" class="k">H2</text>
+<text x="780.0" y="183.0" text-anchor="middle" class="m">1200 cached</text>
+<rect x="900" y="130" width="180" height="70" class="g"/>
+<text x="990.0" y="159.0" text-anchor="middle" class="k">X</text>
+<text x="990.0" y="183.0" text-anchor="middle" class="m">outside window</text>
+<rect x="50" y="122" width="830" height="86" class="lb d" fill="none"/>
+<text x="870" y="112" text-anchor="end" class="k bt">window = 4 · KV usage ≥ threshold 0.5</text>
+<polyline points="465,210 465,288" class="l" marker-end="url(#ak)"/>
+<text x="480" y="254" text-anchor="start" class="m">deepest cached prefix first, ties by arrival</text>
+<text x="60" y="320" text-anchor="start" class="h">Admitted in this order</text>
+<rect x="60" y="338" width="180" height="70" class="b"/>
+<text x="150.0" y="367.0" text-anchor="middle" class="k">H1</text>
+<text x="150.0" y="391.0" text-anchor="middle" class="m">1900 cached</text>
+<rect x="270" y="338" width="180" height="70" class="b"/>
+<text x="360.0" y="367.0" text-anchor="middle" class="k">H2</text>
+<text x="360.0" y="391.0" text-anchor="middle" class="m">1200 cached</text>
+<rect x="480" y="338" width="180" height="70" class="w"/>
+<text x="570.0" y="367.0" text-anchor="middle" class="k">C1</text>
+<text x="570.0" y="391.0" text-anchor="middle" class="m">0 cached</text>
+<rect x="690" y="338" width="180" height="70" class="w"/>
+<text x="780.0" y="367.0" text-anchor="middle" class="k">C2</text>
+<text x="780.0" y="391.0" text-anchor="middle" class="m">0 cached</text>
+<rect x="900" y="338" width="180" height="70" class="g"/>
+<text x="990.0" y="367.0" text-anchor="middle" class="k">X</text>
+<text x="990.0" y="391.0" text-anchor="middle" class="m">outside window</text>
+<text x="60" y="450" text-anchor="start" class="m">Only plain WAITING requests with nothing computed move;</text>
+<text x="60" y="474" text-anchor="start" class="m">blocked or partly computed requests keep their slot. Default window = 0 (off).</text>
+</svg>
+</body></html>

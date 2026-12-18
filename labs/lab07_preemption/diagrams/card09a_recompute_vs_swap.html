@@ -1,0 +1,69 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>
+@font-face{font-family:"Bricolage Grotesque";src:url("../../../web/public/fonts/BricolageGrotesque.ttf") format("truetype"),url("/fonts/BricolageGrotesque.ttf") format("truetype");font-weight:200 800}
+@font-face{font-family:"Cascadia Mono";src:url("../../../web/public/fonts/CascadiaMono.ttf") format("truetype"),url("/fonts/CascadiaMono.ttf") format("truetype");font-weight:200 700}
+body{margin:0;background:#fff}
+svg{display:block;font-family:"Bricolage Grotesque",system-ui,-apple-system,"PingFang SC","Hiragino Sans GB",sans-serif}
+.t{font-size:30px;font-weight:600;fill:#111827}
+.h{font-size:22px;font-weight:600;fill:#111827}
+.s{font-size:20px;fill:#1f2937}
+.m{font-size:17px;fill:#6b7280}
+.k{font-size:17px;fill:#1f2937}
+.c{font-size:17px;fill:#1f2937;font-family:"Cascadia Mono",ui-monospace,"SF Mono",Menlo,monospace}
+.wt{fill:#fff}.bt{fill:#1d4ed8}.ot{fill:#c2410c}.gt{fill:#047857}
+.b{fill:#eff6ff;stroke:#2563eb;stroke-width:2}
+.B{fill:#2563eb;stroke:#2563eb;stroke-width:2}
+.o{fill:#fff7ed;stroke:#ea580c;stroke-width:2}
+.O{fill:#ea580c;stroke:#ea580c;stroke-width:2}
+.gr{fill:#ecfdf5;stroke:#059669;stroke-width:2}
+.g{fill:#f3f4f6;stroke:#9ca3af;stroke-width:2}
+.w{fill:#fff;stroke:#9ca3af;stroke-width:2}
+.l{stroke:#374151;stroke-width:2;fill:none}
+.lb{stroke:#2563eb;stroke-width:2;fill:none}
+.lo{stroke:#ea580c;stroke-width:2;fill:none}
+.d{stroke-dasharray:6 5}
+</style></head><body>
+<svg width="1200" height="540" viewBox="0 0 1200 540" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<marker id="ak" viewBox="0 0 12 12" refX="11" refY="6" markerWidth="12" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M1,1 L11,6 L1,11" fill="none" stroke="#374151" stroke-width="2"/></marker>
+<marker id="ab" viewBox="0 0 12 12" refX="11" refY="6" markerWidth="12" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M1,1 L11,6 L1,11" fill="none" stroke="#2563eb" stroke-width="2"/></marker>
+<marker id="ao" viewBox="0 0 12 12" refX="11" refY="6" markerWidth="12" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M1,1 L11,6 L1,11" fill="none" stroke="#ea580c" stroke-width="2"/></marker>
+</defs>
+<rect width="1200" height="540" fill="#fff"/>
+<text x="600" y="52" text-anchor="middle" class="t">Preemption in V1: free and recompute, never swap</text>
+<rect x="60" y="90" width="500" height="290" class="w d"/>
+<text x="80" y="122" text-anchor="start" class="h">Swap (not in V1)</text>
+<rect x="90" y="150" width="180" height="80" class="g"/>
+<text x="180.0" y="196.0" text-anchor="middle" class="k">GPU KV blocks</text>
+<rect x="350" y="150" width="180" height="80" class="g"/>
+<text x="440.0" y="196.0" text-anchor="middle" class="k">CPU memory</text>
+<polyline points="270,175 348,175" class="l" marker-end="url(#ak)"/>
+<text x="309" y="140" text-anchor="middle" class="m">copy out</text>
+<polyline points="350,210 272,210" class="l" marker-end="url(#ak)"/>
+<text x="309" y="252" text-anchor="middle" class="m">copy back on resume</text>
+<text x="90" y="300" text-anchor="start" class="m">CPU buffers, async copies,</text>
+<text x="90" y="324" text-anchor="start" class="m">half-moved state in the scheduler</text>
+<text x="90" y="356" text-anchor="start" class="k ot">Not a V1 code path</text>
+<rect x="620" y="90" width="520" height="290" class="b"/>
+<text x="640" y="122" text-anchor="start" class="h bt">Recompute (V1)</text>
+<text x="650" y="166" text-anchor="start" class="k">1  free blocks, keep their hashes</text>
+<text x="650" y="210" text-anchor="start" class="k">2  num_computed_tokens = 0</text>
+<text x="650" y="254" text-anchor="start" class="k">3  prepend to the waiting queue</text>
+<text x="650" y="298" text-anchor="start" class="k">4  re-admit: prefix cache lookup</text>
+<text x="650" y="342" text-anchor="start" class="k">5  recompute only the evicted tail</text>
+<text x="60" y="432" text-anchor="start" class="k">The preempted request when it comes back (prompt + output so far):</text>
+<rect x="60" y="450" width="100" height="56" class="B"/>
+<text x="110" y="484" text-anchor="middle" class="k wt">b0</text>
+<rect x="170" y="450" width="100" height="56" class="B"/>
+<text x="220" y="484" text-anchor="middle" class="k wt">b1</text>
+<rect x="280" y="450" width="100" height="56" class="B"/>
+<text x="330" y="484" text-anchor="middle" class="k wt">b2</text>
+<rect x="390" y="450" width="100" height="56" class="B"/>
+<text x="440" y="484" text-anchor="middle" class="k wt">b3</text>
+<rect x="500" y="450" width="100" height="56" class="O"/>
+<text x="550" y="484" text-anchor="middle" class="k wt">b4</text>
+<text x="620" y="474" text-anchor="start" class="k bt">b0–b3: still cached, hit</text>
+<text x="620" y="500" text-anchor="start" class="k ot">b4: evicted while it was out, recompute</text>
+</svg>
+</body></html>
