@@ -46,4 +46,3 @@ protection for this instance.
 | `SendCommand` fails with `InvalidInstanceId … not in a valid state` right after start | the SSM agent is not online yet | wait a minute after `running`, then retry |
 | `aws: [ERROR]: Your session has expired` | the `aws login` session ended | `aws login --profile <profile in build/aws/target.json>` |
 | Bootstrap ends with `HTTP Error 404` on `wheels.vllm.ai/<commit>/<variant>/vllm/metadata.json` | upstream moved its wheels to another CUDA variant | check which variant folder exists for the commit and set `VLAB_CUDA_VARIANT` (default `cu132`) |
-| Lab 04 `bench forward` runs out of CUDA memory at `decode128-256` on the A10G with vLLM e35ab41175 | the process fills all 22 GiB whatever `--gpu-memory-utilization` is (0.84 and 0.80 both fail); not yet diagnosed | Lab 04's reference data stays on vLLM f9db1756e9 until this is fixed |

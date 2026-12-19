@@ -94,7 +94,10 @@ def bench(model: str) -> dict[str, float]:
         out = Path(tmp) / "forward.json"
         cmd = [sys.executable, "-m", "vllm.entrypoints.cli.main", "bench", "forward", "--model", model]
         cmd += ["--max-model-len", str(MAX_LEN), "--gpu-memory-utilization", str(GPU_UTIL), "--kv-len-jitter", "0"]
-        cmd += ["--iters", "10", "--samples", "3", "--output-json", str(out)]
+        # Time the forward only, as the roofline counts it (by default the bench also times sampling: lm_head over the whole
+        # vocabulary). 16-token blocks: before timing, the bench copies every KV block a step writes so each replay starts
+        # from the same state, and with the 64-token default that copy for decode128 x 256 (2.3 GiB) breaks the torch cap.
+        cmd += ["--exclude-sampler", "--block-size", "16", "--iters", "10", "--samples", "3", "--output-json", str(out)]
         for sweep, points in SWEEPS.items():
             for x, reqs in points:
                 cmd += ["--case", f"{case_name(sweep, x)}={case_arg(reqs)}"]

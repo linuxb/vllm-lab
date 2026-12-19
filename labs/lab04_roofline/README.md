@@ -36,12 +36,13 @@ bytes grow with the batch and never get shared.
 
 On a CUDA machine it then measures the roofs with plain PyTorch and times every shape with `vllm bench forward` (see the vLLM skill
 `.agents/skills/model-microbenchmark`): dummy weights, no torch.compile, the forward of exactly that batch captured as one CUDA graph, median of
-30 replays. Dummy weights time the same as real ones for a dense model. Without a GPU, the probe only counts; the page takes the measured
+30 replays. The bench runs with `--exclude-sampler`, so like the counts above the timings leave out sampling (the lm_head over the vocabulary). Dummy weights time the same as real ones for a dense model. Without a GPU, the probe only counts; the page takes the measured
 sections from the reference data source when that one has a GPU run.
 
 Models: `Qwen/Qwen3-4B` (7.3 GB of matmul weights, 144 KiB of KV per token) and `Qwen/Qwen3-0.6B` for contrast. `--gpu-memory-utilization`
-is 0.84, not 0.92: the extensible KV cache caps torch at the weights plus the profiled activation peak, and capturing the 8192-token prefill as a
-CUDA graph needs more.
+is 0.84, not the default: the extensible KV cache caps torch at the weights plus the profiled activation peak, and capturing the 8192-token prefill
+as a CUDA graph needs more. Blocks are 16 tokens (`--block-size 16`, not the 64-token default): before timing, the bench copies every KV block the
+step writes so each replay starts from the same state, and with 64-token blocks that copy for 256 decodes (about 2.3 GiB) breaks the torch cap.
 
 ## Run it
 
