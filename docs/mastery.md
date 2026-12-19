@@ -375,7 +375,7 @@ happens if it sends more.
 ## Lab 04 — Roofline
 
 Data: reference data source `aws-seoul-a10g` (NVIDIA A10G, `vllm bench forward`, Qwen3-4B in bf16, measured at
-`vllm-project/vllm @ f9db1756e9`). The timings below are from that run.
+`vllm-project/vllm @ e35ab41175`). The timings below are from that run.
 
 ### Q4.1 (Design trade-off) — Why does the engine fill every step with tokens?
 
@@ -387,7 +387,7 @@ alone for the lowest latency. Defend that from bytes and FLOPs, then name the ca
      more tokens share that read. Decode with a 128-token history goes from 17.3 ms at batch 1 to 22.1 ms at batch 64: about 50× the
      throughput for 1.3× the step time.
   2. The ridge, peak FLOP/s ÷ bandwidth, is the token count where that stops: about 208 on the A10 datasheet, about 129 with this card's
-     measured roofs (66.3 TFLOP/s, 515 GB/s). Below it extra tokens are nearly free; above it the step grows with the tokens.
+     measured roofs (66.4 TFLOP/s, 515 GB/s). Below it extra tokens are nearly free; above it the step grows with the tokens.
   3. KV breaks the sharing: each request reads its own history, so at long histories every added request adds bytes.
   4. A smaller batch is right when a per-user TPOT target is tighter than the step time of a large batch, when the KV pool cannot hold
      more, or when the step is already compute-bound (prefill), where batching buys nothing.
@@ -412,18 +412,18 @@ against the measured read bandwidth, and show that FLOPs do not explain it.
 
 ### Q4.3 (Evidence attribution) — When does riding along pay?
 
-32 decodes (512-token history) alone take 23.8 ms. Adding a prompt chunk to the same step gives 36.1 ms (64 tokens), 42.6 ms (128),
-73.4 ms (256), 102.2 ms (512) and 184.0 ms (1,024). The same chunks alone take 19.3, 24.2, 33.9, 72.8 and 137.5 ms. When does one mixed
+32 decodes (512-token history) alone take 23.8 ms. Adding a prompt chunk to the same step gives 36.0 ms (64 tokens), 42.6 ms (128),
+73.4 ms (256), 102.1 ms (512) and 184.1 ms (1,024). The same chunks alone take 19.3, 24.2, 33.8, 72.8 and 137.7 ms. When does one mixed
 step beat two steps, when does it lose, and what does that say about the token budget?
 
 - **Checkpoints**
   1. Below the ridge the chunk rides on the weight read the decodes already pay for, so one mixed step is cheaper than two (64 and 128
      tokens save about 7 and 5 ms).
-  2. From 256 tokens up the mixed step is slower than the two separate steps (73.4 against 57.7 ms at 256). The roofline predicts at
+  2. From 256 tokens up the mixed step is slower than the two separate steps (73.4 against 57.6 ms at 256). The roofline predicts at
      best a tie above the ridge, so the extra time is a cost of the mixed batch itself and needs a per-kernel measurement before it is
      blamed on anything.
   3. Every decode in a mixed step waits for the chunk: with a 512-token chunk the decodes' TPOT for that step goes from 23.8 to
-     102.2 ms. The budget trades running requests' TPOT against new requests' TTFT.
+     102.1 ms. The budget trades running requests' TPOT against new requests' TTFT.
   4. So a budget far above the ridge buys no throughput from mixing and costs decode latency; the efficient chunk size on this card and
      model is near the ridge.
 - **Follow-up**: Which measurement tells you whether the extra time in the mixed step comes from attention or from the matmuls?
@@ -434,15 +434,15 @@ The model says a step takes max(bytes ÷ bandwidth, FLOPs ÷ peak). Name the con
 it, show each in the numbers, and say which ones would mislead a capacity plan.
 
 - **Checkpoints**
-  1. The roofs are measured, not taken from the datasheet: this A10G reaches 66.3 TFLOP/s and 515 GB/s against the A10 datasheet's 125
+  1. The roofs are measured, not taken from the datasheet: this A10G reaches 66.4 TFLOP/s and 515 GB/s against the A10 datasheet's 125
      and 600, and it sits at its 300 W power limit during the matmul. Datasheet roofs would put the ridge at about 208 tokens instead
      of about 129.
   2. Small steps carry fixed costs the model does not have: decode at batch 1 takes 17.3 ms against a 14.1 ms byte floor (7.27 GB ÷
      515 GB/s).
   3. Attention grows with the square of the prompt: prefill-8192 takes 1,338 ms against 587 ms at 4,096 (2.3×), so long prompts are not
      linear in tokens.
-  4. The bench uses dummy weights, no torch.compile, no prefix caching and one CUDA graph per exact shape; real serving pads batches to
-     captured sizes, samples and schedules, so its steps are slower, and any comparison must hold the setup fixed.
+  4. The bench uses dummy weights, no torch.compile, no prefix caching, no sampling and one CUDA graph per exact shape; real serving
+     pads batches to captured sizes, samples and schedules, so its steps are slower, and any comparison must hold the setup fixed.
 - **Follow-up**: Serving pads a 33-request decode up to the next captured graph size. What does the padding cost in decode, and would it
   cost the same in prefill?
 
@@ -452,7 +452,7 @@ Use this run's roofline to argue whether prefill and decode should share GPUs. I
 each pool, and what new cost appears?
 
 - **Checkpoints**
-  1. Prefill from about 1,024 tokens runs at 56–59 TFLOP/s, near the 66.3 roof (compute-bound); decode at batch ≤ 32 runs at 0.4–12
+  1. Prefill from about 1,024 tokens runs at 56–59 TFLOP/s, near the 66.4 roof (compute-bound); decode at batch ≤ 32 runs at 0.4–12
      TFLOP/s (bandwidth-bound). A shared GPU leaves one roof idle most of the time, and mixing helps only up to the ridge.
   2. Split pools can be sized and chosen separately: prefill for compute and TTFT, decode for bandwidth, memory capacity (for KV) and
      TPOT.
