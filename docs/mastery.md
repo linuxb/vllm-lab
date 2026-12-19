@@ -31,18 +31,16 @@ Every question has three parts:
 
 ## How the questions are used
 
-| When | Slot | What happens |
-| --- | --- | --- |
-| Before a Lab starts | Weekday commute (30 min) | Read the Lab's questions first, then the commute cards or source with them in mind. No answers yet |
-| While the Lab runs | Weekday evenings, Saturday | Run the AI-prepared probe; note which numbers answer which evidence question |
-| After the Lab | Sunday wrap-up | The assistant plays interviewer and goes through the questions one by one against the checkpoints |
-
-A question that does not pass stays open and comes back in the next wrap-up. Evidence questions name the probe output they rest on; the
-figures come from the Lab's own run, not from the cards.
+- **Before the Lab**: read its questions first, then the cards and the source with them in mind. No answers yet; trying a question
+  before learning the material makes the later reading stick better.
+- **While the Lab runs**: note which probe output answers which evidence question. The figures come from the Lab's own run, not from
+  the cards.
+- **After the Lab**: a full interview, then shorter review rounds spread out over the following weeks and months (formats below). When
+  each round happens belongs to the learner's own plan, not to this repo.
 
 ## Interview protocol
 
-The Sunday wrap-up is an interrogation, not a quiz. The assistant runs it the same way in every session:
+Every round is an interrogation, not a quiz. The assistant runs it the same way in every session:
 
 1. **One question at a time, no material.** The learner answers from memory and from the Lab's own run, not by reading the cards,
    the source or this file. The checkpoints and follow-ups stay hidden until the question is closed.
@@ -54,25 +52,34 @@ The Sunday wrap-up is an interrogation, not a quiz. The assistant runs it the sa
    the boundary where it breaks.
 4. **Close against the checkpoints.** A question passes only when every checkpoint was reached by the learner's own reasoning. A
    checkpoint the assistant had to supply does not count: it is explained after the question closes, and the question stays open.
-5. **Cross-check at the end.** After the last question, one transfer question not in the bank, built by combining two passed questions
-   or moving one to a new setting (another workload, the gateway, a multi-node deployment), checks that the understanding carries over.
-6. **Record the result.** The Status table below gets the number of passed questions and the open ones by ID. Open questions are
-   asked first in the next wrap-up; a Lab is mastered when none are open.
+5. **Report the result.** Each round ends with the IDs of passed and open questions. Open questions come first in the next round; a Lab
+   is mastered when it has no open questions and has passed a cumulative round.
 
-## Status
+## Review rounds
 
-| Lab | Topic | Questions | Status |
-| --- | --- | --- | --- |
-| 09 | Prefix caching | 6, full | Not started |
-| 07 | Preemption, priority and admission | 6, full | Not started |
-| 05 | TTFT vs TPOT | 5, outline | Not started |
-| 06 | Async scheduling | 5, outline | Not started |
-| 10A | KV connectors, offload, prefill/decode split | 6, outline | Not started |
-| 08 (optional) | Speculative decoding meets the scheduler | 4, outline | Not started |
-| Cluster Ext A (optional) | KV-aware routing across instances | 4, outline | Not started |
-| Cluster Ext B (optional) | Mock prefill/decode nodes with fault injection | 4, outline | Not started |
+| Round | Length | What is asked |
+| --- | --- | --- |
+| Full interview | 60–90 min | Every question of the Lab, then one transfer question not in the bank, built by combining two passed questions or moving one to a new setting |
+| Retrieval | 10–15 min | 2–3 questions: open ones first, then the ones least recently asked, mixing dimensions. Same protocol, shorter digging |
+| Mixed | 10–15 min | One question from an earlier Lab put next to the Lab in progress: how do the two mechanisms interact or conflict? |
+| Cumulative | 30 min | One new transfer question per mastered Lab, not in the bank, so the answer cannot be remembered, only rebuilt |
 
-Outline questions get their checkpoints and follow-ups during the commute slot before their Lab starts.
+A question that fails in any round goes back to open and returns in the next retrieval round.
+
+## Question sets
+
+| Lab | Topic | Questions |
+| --- | --- | --- |
+| 09 | Prefix caching | 6, full |
+| 07 | Preemption, priority and admission | 6, full |
+| 05 | TTFT vs TPOT | 5, outline |
+| 06 | Async scheduling | 5, outline |
+| 10A | KV connectors, offload, prefill/decode split | 6, outline |
+| 08 (optional) | Speculative decoding meets the scheduler | 4, outline |
+| Cluster Ext A (optional) | KV-aware routing across instances | 4, outline |
+| Cluster Ext B (optional) | Mock prefill/decode nodes with fault injection | 4, outline |
+
+Outline questions get their checkpoints and follow-ups before their Lab starts.
 
 ---
 

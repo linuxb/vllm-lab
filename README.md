@@ -76,7 +76,7 @@ Labs 01–03 only drive CPU code, so their data is the same on any machine; Lab 
 The order follows how modern distributed inference grew: one engine's KV cache and scheduler, then several instances behind a KV-aware router,
 then prefill/decode disaggregation and a shared KV pool. Lab numbers stay as they were, so links keep working; the order you work in is the
 order of the tracks. Probes, pages and collectors are prepared with AI help (a new page reuses `web/src/components/`); the time goes into
-the design behind each Lab, the vLLM source and PRs. A Lab is done when its [mastery questions](docs/mastery.md) pass a Socratic review.
+the design behind each Lab, the vLLM source and PRs. A Lab is done when its [mastery questions](docs/mastery.md) pass a Socratic interview and the later review rounds.
 Every track except Track 2 runs on this Mac.
 
 | Track | # | Lab | Runs on | Status |
@@ -85,20 +85,20 @@ Every track except Track 2 runs on this Mac.
 | Baseline | 02 | The HBM ledger: how weights, activations and the KV cache share GPU memory; bandwidth caps decode | Mac | ✅ |
 | Baseline | 03 | One scheduler step: step-by-step replay of the real Scheduler (continuous batching, chunked prefill, preemption, prefix reuse) | Mac | ✅ |
 | Baseline | 04 | Roofline: why batching pays (prefill is limited by compute, decode by bandwidth); real forward steps timed on an A10 | Mac + GPU | ✅ |
-| 1 · Q1 | 09 | Prefix caching: block hash chains, touch / free / evict, copy-on-write for partial hits. **Cluster Ext A** (optional): 3–4 weight-free `KVCacheManager` / `Scheduler` instances behind a small Python router; round robin vs least loaded vs prefix-aware sticky routing on agent traffic, global hit rate vs hotspot skew (the problem AIBrix, vLLM Production Stack and SGLang Router solve) | Mac | planned |
-| 1 · Q1 | 07 | Preemption, priority and admission: FCFS vs priority, the watermark, retries when the KV pool is full ([#64460](https://github.com/vllm-project/vllm/issues/64460)), recompute vs swap, preemption storms; and how a storm on one engine maps up to early rejection and backpressure in a cluster scheduler (for example Mooncake's Conductor) | Mac | planned |
-| 2 · end of Q1 | 05 | The TTFT vs TPOT tug of war: max_num_batched_tokens, the long prefill threshold, the prefill cadence; measured turning points show how compute-bound prefill and bandwidth-bound decode hurt each other's goodput when they share a GPU (the question DistServe asks), which leads to prefill/decode disaggregation | Mac + A10 | planned |
-| 2 · start of Q2 | 06 | Async scheduling: how the CPU scheduling loop overlaps GPU compute, and what the scheduler's hot path costs on the CPU (`py-spy`, `cProfile`); CUDA graph capture only as far as it affects that overlap | Mac + A10 | planned |
-| 3 · Q2 | 10A | KV connectors and the prefill/decode split (core): the `KVConnectorBase_V1` interface, multi-tier KV offload (CPU DRAM / NVMe), the async transfer state machine between prefill and decode. **Cluster Ext B** (optional): mock prefill and decode nodes as two processes (or coroutines) on the Mac, with injected network delay, timeouts and aborts, to reproduce leaked block references, orphan block cleanup and backpressure limits behind a transfer layer like NIXL, Mooncake Store or LMCache | Mac (+ GPU optional) | planned |
-| 3 · Q2 | 10B | Hybrid-model KV (optional, does not block 10A): SSM / Mamba layers next to attention, and the KV cache group abstraction (`KVCacheGroupSpec`) | Mac | planned |
-| 3 · late Q2 | 08 | Speculative decoding meets the scheduler: spec tokens, lookahead slots, rolling back KV; an extra if there is time left | Mac | planned |
+| 1 | 09 | Prefix caching: block hash chains, touch / free / evict, copy-on-write for partial hits. **Cluster Ext A** (optional): 3–4 weight-free `KVCacheManager` / `Scheduler` instances behind a small Python router; round robin vs least loaded vs prefix-aware sticky routing on agent traffic, global hit rate vs hotspot skew (the problem AIBrix, vLLM Production Stack and SGLang Router solve) | Mac | planned |
+| 1 | 07 | Preemption, priority and admission: FCFS vs priority, the watermark, retries when the KV pool is full ([#64460](https://github.com/vllm-project/vllm/issues/64460)), recompute vs swap, preemption storms; and how a storm on one engine maps up to early rejection and backpressure in a cluster scheduler (for example Mooncake's Conductor) | Mac | planned |
+| 2 | 05 | The TTFT vs TPOT tug of war: max_num_batched_tokens, the long prefill threshold, the prefill cadence; measured turning points show how compute-bound prefill and bandwidth-bound decode hurt each other's goodput when they share a GPU (the question DistServe asks), which leads to prefill/decode disaggregation | Mac + A10 | planned |
+| 2 | 06 | Async scheduling: how the CPU scheduling loop overlaps GPU compute, and what the scheduler's hot path costs on the CPU (`py-spy`, `cProfile`); CUDA graph capture only as far as it affects that overlap | Mac + A10 | planned |
+| 3 | 10A | KV connectors and the prefill/decode split (core): the `KVConnectorBase_V1` interface, multi-tier KV offload (CPU DRAM / NVMe), the async transfer state machine between prefill and decode. **Cluster Ext B** (optional): mock prefill and decode nodes as two processes (or coroutines) on the Mac, with injected network delay, timeouts and aborts, to reproduce leaked block references, orphan block cleanup and backpressure limits behind a transfer layer like NIXL, Mooncake Store or LMCache | Mac (+ GPU optional) | planned |
+| 3 | 10B | Hybrid-model KV (optional, does not block 10A): SSM / Mamba layers next to attention, and the KV cache group abstraction (`KVCacheGroupSpec`) | Mac | planned |
+| 3 | 08 | Speculative decoding meets the scheduler: spec tokens, lookahead slots, rolling back KV; an extra if there is time left | Mac | planned |
 | Alongside | 11 | Contribution map: after each of 09, 07 and 10A, scan the last 30 days of issues and reproduce candidates with `VLLM_SRC=... ./lab NN --source pr-xxx` as evidence for a PR (draft: [docs/contributing.md](docs/contributing.md)) | — | draft |
 
 ### Cluster Reading & Modeling
 
 The other half of modern distributed inference gets no heavy multi-GPU lab: MoE expert parallelism (EP) with data-parallel attention, the
 all-to-all exchange and dual micro-batch overlap (as in DeepSeek-V3/R1), and the communication ledger of tensor and pipeline parallelism.
-These come as commute cards plus light roofline and communication models in the spirit of Lab 04, so the early stages need no multi-GPU
+These come as reading cards plus light roofline and communication models in the spirit of Lab 04, so the early stages need no multi-GPU
 machine and no Kubernetes to run.
 
 See [docs/environment.md](docs/environment.md) for the compute plan: Tracks 1 and 3 run on this Mac; for Track 2, get a machine with one
