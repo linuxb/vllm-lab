@@ -143,7 +143,6 @@ def run(
         req_ids = list(out.num_scheduled_tokens)
         model_out = ModelRunnerOutput(
             req_ids=req_ids,
-            req_id_to_index={rid: i for i, rid in enumerate(req_ids)},
             sampled_token_ids=[[sampled[rid]] if rid in sampled else [] for rid in req_ids],
             logprobs=None,
             prompt_logprobs_dict={},

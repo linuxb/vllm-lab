@@ -19,8 +19,11 @@
 - models whose `config.json` is cached here (opt-125m, Qwen3-0.6B, Qwen1.5-7B) are read through vLLM's `ModelConfig` to get the number of layers,
   KV heads and the head size;
 - the other models (Llama-3.1-8B/70B, Qwen3-8B/32B) use the values from their public configs;
-- the size of a block comes from `FullAttentionSpec.page_size_bytes`, and the number of blocks 16 GiB buys comes from
-  `get_kv_cache_config_from_groups()` (the same path the engine takes after profiling).
+- the size of a block comes from `AttentionSpec.page_size_bytes`; every layer is a full-attention layer
+  (`FullAttentionManager.layer_config(spec)`), `get_kv_cache_groups()` groups them, `get_kv_cache_config_from_groups()` places one block to
+  measure its bytes across all layers, and 16 GiB divided by that is the number of blocks. `plan_kv_cache()` sizes the pool the same way
+  after profiling; the probe does not call it because it also rejects a budget too small for one full-context request (Qwen1.5-7B at 32K
+  context needs exactly 16 GiB plus the reserved null block).
 
 GPU memory, bandwidth and compute are public spec numbers (dense bf16). All times on the page are **estimated lower bounds**, not measurements.
 
@@ -30,7 +33,7 @@ GPU memory, bandwidth and compute are public spec numbers (dense bf16). All time
 | --- | --- |
 | `vllm/v1/worker/gpu_worker.py` `determine_available_memory()` | runs one profiling forward pass to find how much memory the KV cache can get |
 | `vllm/v1/kv_cache_interface.py` `AttentionSpec.page_size_bytes` | how many bytes one block takes in one layer |
-| `vllm/v1/core/kv_cache_planning.py` `get_kv_cache_config_from_groups()` | free memory → number of blocks |
+| `vllm/v1/core/kv_cache_planning.py` `plan_kv_cache()` | free memory → number of blocks: memory // bytes of one block across all layers |
 | `vllm/config/cache.py` `gpu_memory_utilization` | 0.92 by default (1.0 with the extensible KV cache) |
 
 ## Questions to think about

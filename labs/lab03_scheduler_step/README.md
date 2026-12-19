@@ -40,7 +40,8 @@ The probe uses `create_scheduler()` from vLLM's own test helpers in `tests/v1/co
 When `BlockPool.free_blocks()` frees blocks, it treats two kinds differently. **Blocks without a hash** (tail blocks that are not full and can
 never be hit) go to the **front** of the free queue and are reused first. **Blocks with a hash** go to the **back** and wait in LRU order to be
 hit or evicted. That is why, in the prefix scenario, X first takes the blocks without a hash when it asks for 8 blocks, and only then evicts the
-oldest cached block.
+oldest cached block. `get_new_blocks()` then sorts each batch it hands out by block id (so KV transfers can copy contiguous runs), which is
+why a request's block table often reads in ascending order rather than in free-queue order; which blocks are taken does not change.
 
 ## Where to look in the source
 

@@ -1,8 +1,8 @@
 """Lab 02: where the GPU memory goes, sized by vLLM's own classes.
 
 For each model we read its architecture through vLLM's ModelConfig (local cached configs) or
-from public config values, then ask vLLM's FullAttentionSpec for the KV page size and
-get_num_blocks() for the number of KV blocks a memory budget buys. No weights are loaded.
+from public config values, then ask vLLM's AttentionSpec for the KV page size and
+the KV cache planner for the number of KV blocks a memory budget buys. No weights are loaded.
 """
 
 import sys
@@ -18,7 +18,8 @@ import torch  # noqa: E402
 
 from vllm.config import CacheConfig, ModelConfig, ParallelConfig, VllmConfig  # noqa: E402
 from vllm.v1.core.kv_cache_planning import get_kv_cache_config_from_groups, get_kv_cache_groups  # noqa: E402
-from vllm.v1.kv_cache_interface import FullAttentionSpec  # noqa: E402
+from vllm.v1.core.single_type_kv_cache_manager import FullAttentionManager  # noqa: E402
+from vllm.v1.kv_cache_interface import AttentionSpec  # noqa: E402
 
 BLOCK = 16
 GiB = 1 << 30
@@ -62,7 +63,7 @@ def from_local(name: str) -> dict:
 
 
 def describe(m: dict) -> dict:
-    spec = FullAttentionSpec(block_size=BLOCK, num_kv_heads=m["kv"], head_size=m["hd"], dtype=torch.bfloat16)
+    spec = AttentionSpec(block_size=BLOCK, num_kv_heads=m["kv"], head_size=m["hd"], dtype=torch.bfloat16)
     out = {k: v for k, v in m.items() if k != "config"}
     out["params"] = params(m)
     out["pageBytes"] = spec.page_size_bytes  # one block of one layer: 2 (K,V) x 16 x kv x hd x 2 bytes
@@ -71,8 +72,12 @@ def describe(m: dict) -> dict:
         # The same planning path the engine takes after profiling: one spec per attention layer -> groups -> blocks.
         vc = VllmConfig(model_config=m["config"], cache_config=CacheConfig(block_size=BLOCK))
         vc.cache_config.kv_cache_layout = "LBNHC"  # normally resolved by the engine core from the attention backends (NHD)
-        groups = get_kv_cache_groups(vc, {f"model.layers.{i}.self_attn.attn": spec for i in range(m["layers"])})
-        out["vllmBlocksFor16GiB"] = get_kv_cache_config_from_groups(vc, groups, 16 * GiB).num_blocks
+        layers = {f"model.layers.{i}.self_attn.attn": FullAttentionManager.layer_config(spec) for i in range(m["layers"])}
+        groups = get_kv_cache_groups(vc, layers)
+        # plan_kv_cache() sizes the pool the same way: place one block, read its bytes, divide the memory by it.
+        # It is not called here because it also rejects a budget that cannot hold one full-context request.
+        (block_bytes,) = {t.size for t in get_kv_cache_config_from_groups(vc, groups, 1).kv_cache_tensors}
+        out["vllmBlocksFor16GiB"] = 16 * GiB // block_bytes
     return out
 
 
