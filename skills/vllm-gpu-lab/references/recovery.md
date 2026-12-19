@@ -10,7 +10,7 @@ Run every command on the Mac, from `lab/`. The Mac keeps the source and the WebU
 
 - Alibaba Cloud Ubuntu 24.04 GPU image with the NVIDIA driver (580.126.09) and CUDA Toolkit 13.0 preinstalled; one full A10 24GB; x86_64;
   a cloud system disk of at least 100 GB.
-- Python environment: Torch 2.14.0+cu130, the precompiled vLLM wheel of the local commit, the resolved dependencies in
+- Python environment: Torch 2.14.0 for the wheel's CUDA variant (`VLAB_CUDA_VARIANT`, default `cu132`), the precompiled vLLM wheel of the local commit, the resolved dependencies in
   `assets/requirements.lock`. ECS downloads all of them itself. Remote paths are absolute under `/root/vllm-lab`.
 - The user gives the instance ID and region for each session, and they can change. `./lab gpu target ID REGION` stores them in ignored
   `lab/.gpu-target.json` (the pinned SSH route goes to `.gpu-ssh.json` and `.gpu-known-hosts`). Never write a concrete instance ID or
@@ -71,7 +71,7 @@ A higher level never passes just because a lower one did.
 | Bootstrap fails downloading model configs from Hugging Face | ECS has no working route to huggingface.co | check from ECS with `curl -I https://huggingface.co`; fix the route, then rerun `bootstrap` |
 | ModelScope download resets (curl 56) | CDN drops long transfers | keep the `.part` files, retry within the script's bound; pretrained acceptance stays open until it completes |
 | Downloads on ECS crawl | public output bandwidth below 10 Mbps also caps input (2 Mbps once gave ~1.3 MB/s, 100 Mbps ~12.8 MB/s) | inspect bandwidth before blaming the region; raising it is billed and needs the user's approval |
-| Torch cu132 lands in the build environment | pip build isolation picks the newest Torch | already fixed in `bootstrap.sh`: cu130 Torch and build deps first, then editable vLLM with `--no-deps --no-build-isolation` |
+| Torch cu132 lands in the build environment | pip build isolation picks the newest Torch | already fixed in `bootstrap.sh`: Torch of the chosen CUDA variant and build deps first, then editable vLLM with `--no-deps --no-build-isolation` |
 | Bootstrap fails on missing `requirements/build/` | an old exclusion rule dropped every `build` directory | fixed; the source snapshot asserts the build inputs are present |
 | `nvcc` not found although toolkits exist | `/usr/local/cuda-13.0/bin` not on PATH | `env.sh` (written by bootstrap) sets PATH; source it in remote commands |
 | `./lab serve` fails in Vite | the shell picked Node 18 | the launcher picks a supported Node; set `VLAB_NODE_BIN` if none is found |

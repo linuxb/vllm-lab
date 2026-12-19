@@ -25,7 +25,7 @@ them. The Python code and unit tests of the scheduler and KV cache work fine, bu
 
 ## For Part 2: get a machine with one GPU
 
-**Suggestion: 1 × NVIDIA L4 24GB (or A10G 24GB), Ubuntu 22.04 or newer, a CUDA Toolkit matching the pinned vLLM build (CUDA 13.0 for the currently tested commit), at least 100 GB of disk.**
+**Suggestion: 1 × NVIDIA L4 24GB (or A10G 24GB), Ubuntu 22.04 or newer, a CUDA Toolkit matching the pinned vLLM build (upstream publishes precompiled wheels for CUDA 13.2, `cu132`; the driver must support it), at least 100 GB of disk.**
 
 - It can run Qwen3-0.6B up to 8B (the bf16 weights of an 8B model take about 15 GiB; the rest goes to the KV cache). Use `vllm serve` plus
   `vllm bench serve` to measure real TTFT / TPOT / throughput curves, and `--profile` to see CUDA graphs and how scheduling overlaps with compute.
