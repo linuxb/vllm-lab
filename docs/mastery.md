@@ -294,7 +294,7 @@ rejecting, queueing and preempting cost so differently, where each belongs in a 
 5. **Failure**: A request is preempted while its hand-off is still pending. Why is it recomputed rather than allowed to hand off, and what
    leak or corruption does that prevent?
 6. **Transfer**: The connector contract reports only the longest contiguous prefix (#74304). What does that cost against tiered stores like
-   Mooncake Store or LMCache, and why must RDMA-backed connectors register the KV memory up front (Moonlight Lab 04)?
+   Mooncake Store or LMCache, and why must RDMA-backed connectors register the KV memory up front?
 
 ## Lab 08 — Speculative decoding meets the scheduler (optional, outline)
 
@@ -320,5 +320,5 @@ rejecting, queueing and preempting cost so differently, where each belongs in a 
 2. **Failure**: Inject a timeout, a disconnect and an abort mid-transfer. Where do orphan blocks appear, and which component must reclaim
    them?
 3. **Failure**: A completion arrives twice, or after the request was freed. Which idempotence rule keeps block reference counts correct?
-4. **Transfer**: Map backpressure between mock nodes to receive credits in RDMA (Moonlight Lab 05): what stalls first when the receiver
+4. **Transfer**: Map backpressure between mock nodes to credit-based flow control (a sender may only send while the receiver has posted buffers): what stalls first when the receiver
    stops consuming.
