@@ -320,5 +320,5 @@ rejecting, queueing and preempting cost so differently, where each belongs in a 
 2. **Failure**: Inject a timeout, a disconnect and an abort mid-transfer. Where do orphan blocks appear, and which component must reclaim
    them?
 3. **Failure**: A completion arrives twice, or after the request was freed. Which idempotence rule keeps block reference counts correct?
-4. **Transfer**: Map backpressure between mock nodes to credit-based flow control (a sender may only send while the receiver has posted buffers): what stalls first when the receiver
-   stops consuming.
+4. **Transfer**: Map backpressure between mock nodes to credit-based flow control, where a sender may only send while the receiver has
+   posted buffers: what stalls first when the receiver stops consuming.
