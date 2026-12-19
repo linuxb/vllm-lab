@@ -40,6 +40,25 @@ Every question has three parts:
 A question that does not pass stays open and comes back in the next wrap-up. Evidence questions name the probe output they rest on; the
 figures come from the Lab's own run, not from the cards.
 
+## Interview protocol
+
+The Sunday wrap-up is an interrogation, not a quiz. The assistant runs it the same way in every session:
+
+1. **One question at a time, no material.** The learner answers from memory and from the Lab's own run, not by reading the cards,
+   the source or this file. The checkpoints and follow-ups stay hidden until the question is closed.
+2. **Answer first, then dig.** The assistant never hints. Each reply gets at least one probe: why, what if this were removed, which
+   number shows it, when does it stop being true. Vague words ("it is more efficient", "it avoids conflicts") must be replaced by the
+   concrete cause.
+3. **Attack the answer.** The assistant brings a counterexample, an edge case or a concurrent interleaving (abort mid-step, preemption in
+   the same step, one step of async lag, a full pool), including the written follow-up. A correct answer survives it unchanged or names
+   the boundary where it breaks.
+4. **Close against the checkpoints.** A question passes only when every checkpoint was reached by the learner's own reasoning. A
+   checkpoint the assistant had to supply does not count: it is explained after the question closes, and the question stays open.
+5. **Cross-check at the end.** After the last question, one transfer question not in the bank, built by combining two passed questions
+   or moving one to a new setting (another workload, the gateway, a multi-node deployment), checks that the understanding carries over.
+6. **Record the result.** The Status table below gets the number of passed questions and the open ones by ID. Open questions are
+   asked first in the next wrap-up; a Lab is mastered when none are open.
+
 ## Status
 
 | Lab | Topic | Questions | Status |
