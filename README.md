@@ -75,8 +75,9 @@ Labs 01–03 only drive CPU code, so their data is the same on any machine; Lab 
 
 The order follows how modern distributed inference grew: one engine's KV cache and scheduler, then several instances behind a KV-aware router,
 then prefill/decode disaggregation and a shared KV pool. Lab numbers stay as they were, so links keep working; the order you work in is the
-order of the tracks. Most of the time goes into probes, the vLLM source and PRs: a new page reuses `web/src/components/` and its boilerplate
-is written with AI help. Every track except Track 2 runs on this Mac.
+order of the tracks. Probes, pages and collectors are prepared with AI help (a new page reuses `web/src/components/`); the time goes into
+the design behind each Lab, the vLLM source and PRs. A Lab is done when its [mastery questions](docs/mastery.md) pass a Socratic review.
+Every track except Track 2 runs on this Mac.
 
 | Track | # | Lab | Runs on | Status |
 | --- | --- | --- | --- | --- |
@@ -119,7 +120,7 @@ sources/<name>/     one data source: source.json plus one labNN.json per lab it 
 web/                the interactive pages (TypeScript + React + Vite) and the local service (Express, run with tsx)
   src/components/   charts, tooltips, cards, the run panel, scheduler views (Gantt, budget bar, block pool)
   src/labs/labNN/   one folder per lab page
-docs/               environment and compute plan, contribution map, commute card spec
+docs/               environment and compute plan, contribution map, commute card spec, mastery questions
 ```
 
 The page frame comes from [jeppock-lab](https://github.com/linuxb/jeppock-lab): the same design tokens, light/dark theme, components and local
