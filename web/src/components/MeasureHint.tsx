@@ -12,7 +12,7 @@ export function MeasureHint({ id, onReload }: { id: string; onReload: () => void
                 <code>
                     ./lab {id} --source {source.name}
                 </code>{' '}
-                in a terminal ({source.runner === 'ecs' ? 'it runs on the ECS GPU box' : 'it runs on this machine'}), then reload.
+                in a terminal ({source.runner === 'aws' ? 'it runs on the AWS GPU box' : 'it runs on this machine'}), then reload.
             </span>
             <button className="ghost" type="button" onClick={onReload}>
                 Reload data

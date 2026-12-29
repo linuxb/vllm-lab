@@ -136,7 +136,7 @@ export function TokensStep({ data, model, roofs }: { data: Lab04Data; model: Mod
                 />
                 {!has && (
                     <p className="note">
-                        No GPU measurements yet: measure this lab on a GPU (./lab 04 --source NAME, runner ecs). Only the floors are drawn.
+                        No GPU measurements yet: measure this lab on a GPU (./lab 04 --source NAME, runner aws). Only the floors are drawn.
                     </p>
                 )}
                 {d1 !== undefined && d64 !== undefined && d256 !== undefined && p16 !== undefined && p8k !== undefined && (

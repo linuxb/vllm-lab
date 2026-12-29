@@ -6,11 +6,15 @@ through Systems Manager to one EC2 GPU instance. Its local target receipt is
 inbound security-group rules are required. Source transfer uses a temporary
 private encrypted S3 bucket and deletes the object and bucket afterwards.
 
+`scripts/gpu/` holds what the box needs. `pack.py` archives the vLLM checkout and this repo, uncommitted edits included, without credentials, native
+libraries, models or caches. `bootstrap.sh` installs PyTorch, the precompiled vLLM wheel of the same commit and the model configs the probes read; the
+box downloads all of them itself. `smoke.py` is the GPU check behind `verify`.
+
 After provisioning:
 
 ```bash
 ./lab aws start --minutes 115        # reserve time and verify cloud stop before starting
-./lab aws bootstrap                 # sync source and launch the shared installer
+./lab aws bootstrap                 # send the source and launch the installer
 ./lab aws status                    # instance, GPU, watchdog and installer progress
 ./lab aws verify                    # real CUDA dummy-weight generation + CPU Lab03
 ./lab 04 --source NAME              # NAME: a data source with runner aws
@@ -45,4 +49,7 @@ protection for this instance.
 | --- | --- | --- |
 | `SendCommand` fails with `InvalidInstanceId … not in a valid state` right after start | the SSM agent is not online yet | wait a minute after `running`, then retry |
 | `aws: [ERROR]: Your session has expired` | the `aws login` session ended | `aws login --profile <profile in build/aws/target.json>` |
+| A probe on the box fails offline: a model's `config.json` is not in the cache | the model is not in the installer's list | add it to the list in `scripts/gpu/bootstrap.sh` and bootstrap again |
+| A C++/CUDA edit has no effect on the box | the precompiled wheel does not contain it | build vLLM natively on the box |
+| The first sampling run pauses for about a minute | FlashInfer compiles its sampling kernels once | expected; later runs are fast |
 | Bootstrap ends with `HTTP Error 404` on `wheels.vllm.ai/<commit>/<variant>/vllm/metadata.json` | upstream moved its wheels to another CUDA variant | check which variant folder exists for the commit and set `VLAB_CUDA_VARIANT` (default `cu132`) |

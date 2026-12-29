@@ -1,6 +1,6 @@
 {
   "include": ["labs", "scripts"],
-  "extraPaths": ["labs/common", ".."],
+  "extraPaths": ["labs/common", "scripts/gpu", ".."],
   "venvPath": "..",
   "venv": ".venv",
   "typeCheckingMode": "basic"

@@ -61,14 +61,26 @@ def main() -> None:
     for name, fn in SCENARIOS.items():
         trace = fn()
         data[name] = trace
-        print(f"{name:10s} {len(trace['steps']):3d} steps")
+        m = trace["metrics"]
+        print(
+            f"{name:10s} {m['steps']:3d} steps, hit {m['hitTokens']}/{m['promptTokens']} prompt tokens, recomputed {m['recomputedTokens']},"
+            f" preemptions {m['preemptions']}, evictions {m['evictions']}, peak {m['peak']}"
+        )
         for st in trace["steps"]:
             sched = " ".join(f"{r['id']}:{r['kind'][0]}{r['tokens']}{'+' + str(r['hit']) if r['hit'] else ''}" for r in st["sched"])
             extra = (f" preempt={st['preempted']}" if st["preempted"] else "") + (f" done={st['finished']}" if st["finished"] else "")
             print(
                 f"   step {st['step']:2d} used={st['used']:3d} | {sched}{extra} | wait={st['waiting']} free={len(st.get('pool', {}).get('free', []))}"
             )
-    write(args.json, data)
+    write(
+        args.json,
+        data,
+        evidence=dict.fromkeys(SCENARIOS, "simulated"),
+        inputs="fixed synthetic token lists in probe.py",
+        seed=None,
+        samples="one deterministic replay per scenario",
+        units="time in scheduler steps, sizes in tokens and blocks",
+    )
 
 
 if __name__ == "__main__":

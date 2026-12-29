@@ -102,7 +102,7 @@ export function RooflineStep({ data, model, roofs }: { data: Lab04Data; model: M
                     </>
                 ) : (
                     <p className="note">
-                        No GPU measurements yet: measure this lab on a GPU (./lab 04 --source NAME, runner ecs) to place the steps on the chart.
+                        No GPU measurements yet: measure this lab on a GPU (./lab 04 --source NAME, runner aws) to place the steps on the chart.
                     </p>
                 )}
             </Card>

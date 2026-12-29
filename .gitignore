@@ -3,15 +3,12 @@ __pycache__/
 .pytest_cache/
 .ipynb_checkpoints/
 .venv/
-.gpu-target.json
-.gpu-ssh.json
-.gpu-known-hosts
 .DS_Store
 
 # Local code-intelligence index (codegraph init)
 .codegraph/
 
-# Scratch runs and ECS download history
+# Scratch runs, and the AWS runner's receipts and downloads
 build/
 
 # Data sources: measured data, regenerated with ./lab NN --source NAME

@@ -17,7 +17,7 @@ interface LabOnDisk extends Omit<LabSummary, 'measuredAt'> {
 /** sources/<name>/source.json */
 interface SourceMeta {
     description?: string;
-    runner: 'local' | 'ecs' | 'aws';
+    runner: 'local' | 'aws';
     reference?: boolean;
     labs?: Record<string, { measuredAt: string; machine?: string }>;
 }
@@ -61,7 +61,7 @@ export function resolveSource(requested: string | undefined): string {
     }
     if (!readSource(requested)) {
         throw new Error(
-            `No data source '${requested}' (have: ${names.join(', ') || 'none'}). Create it first: ./lab source new ${requested} --runner local|ecs`,
+            `No data source '${requested}' (have: ${names.join(', ') || 'none'}). Create it first: ./lab source new ${requested} --runner local|aws`,
         );
     }
     return requested;

@@ -669,7 +669,7 @@ rejecting, queueing and preempting cost so differently, where each belongs in a 
 
 1. **Design**: Why one token budget with chunked prefill instead of separate prefill and decode phases, and what
    `long_prefill_token_threshold` protects (and why it is not applied when the request is alone in the batch).
-2. **Evidence**: On the A10, TPOT versus `max_num_batched_tokens` has a turning point. Attribute it with the Lab 04 roofline:
+2. **Evidence**: On the A10G, TPOT versus `max_num_batched_tokens` has a turning point. Attribute it with the Lab 04 roofline:
    bandwidth-bound decode versus compute-bound prefill, not batch size alone.
 3. **Evidence**: TTFT p50 stays flat while p99 explodes under a mix of long and short prompts. Separate queueing from compute.
 4. **Failure**: A 30k-token prompt is aborted halfway through its chunks. What is freed, what stays cached, and what can a concurrent request
@@ -695,7 +695,7 @@ rejecting, queueing and preempting cost so differently, where each belongs in a 
    yet" (`None`) and "load asynchronously" (`WAITING_FOR_REMOTE_KVS`) instead of a plain number.
 2. **Design**: `request_finished` returning True hands the job of freeing blocks to the connector until `get_finished` reports the send.
    Why is ownership transferred this way, and what invariant does "report each completed send only once" protect?
-3. **Evidence**: On the A10, where do loading a prefix from the CPU tier and recomputing it cross over as prompts get longer, and which
+3. **Evidence**: On the A10G, where do loading a prefix from the CPU tier and recomputing it cross over as prompts get longer, and which
    resource (PCIe, prefill compute, scheduling) sets the crossover?
 4. **Failure**: A request is aborted while its KV load or send is in flight. Who frees which blocks, when, and how are late completions for
    already-freed requests discarded? Where do a failed load's blocks go (`kv_load_failure_policy`, load-error block IDs)?

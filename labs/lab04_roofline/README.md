@@ -48,8 +48,32 @@ step writes so each replay starts from the same state, and with 64-token blocks 
 
 ```bash
 ./lab 04 --source mac --no-gpu   # count FLOPs and bytes only (the Mac), into data source mac
-./lab 04 --source a10            # a source with runner ecs: sync to the ECS GPU, count and measure there, save into a10
+./lab 04 --source a10g           # a source with runner aws: count and measure on the GPU box, save into a10g
 ```
+
+## Production-scale reading
+
+What the measured numbers mean at a larger scale, in the form [docs/report.md](../../docs/report.md) asks for. The load is synthetic.
+
+**Measured** (Qwen3-4B, bf16, 1 × A10G, vLLM `e35ab41175`, one prompt per step, forward only, median of 30 replays):
+
+| Prompt tokens | Forward time | Prefill speed (`R`) | Break-even bandwidth (extrapolated) |
+| --- | --- | --- | --- |
+| 512 | 72.8 ms | 7,035 tokens/s | 1.04 GB/s |
+| 1,024 | 137.7 ms | 7,438 tokens/s | 1.10 GB/s |
+| 2,048 | 276.6 ms | 7,405 tokens/s | 1.09 GB/s |
+| 4,096 | 587.5 ms | 6,972 tokens/s | 1.03 GB/s |
+| 8,192 | 1,338.0 ms | 6,123 tokens/s | 0.90 GB/s |
+
+Speed is `tokens ÷ measured["Qwen/Qwen3-4B"]["prefill-<tokens>"]`. The last column is `R × 147,456 bytes of KV per token`: above that effective
+bandwidth, fetching a prefix's KV is faster than computing it again.
+
+- **Capacity (extrapolated).** Assume 1 billion prompt tokens a day, and a prefix reuse rate that rises from 50% to 90%. That removes 400 million
+  prefill tokens a day. At 6,123–7,438 tokens/s this is **15–18 A10G hours a day**.
+- **Cost: to be measured.** There is no price snapshot, and GPU hours only become money when the bill really shrinks.
+- **Stops being true when** the model, dtype, GPU or vLLM version changes, or prefill shares its steps with decodes (section 4 of the page). The
+  timing leaves out sampling, scheduling and queueing, so it is an upper bound on real prefill speed; a transfer also pays for its own queue and
+  restore. Neither number says anything about TTFT, P99 or goodput: those are Lab 05's.
 
 ## Where to look in the source
 

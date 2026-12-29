@@ -41,43 +41,9 @@ machine when you get there.
 
 ## Local editing and WebUI, remote GPU execution
 
-Keep this checkout and the WebUI on the Mac. ECS is an execution mirror, not the source of truth. Runs on ECS go into a data source whose runner
-is `ecs` (see [Data sources](../README.md#data-sources)): `./lab 03 --source a10` syncs code, runs the probe remotely and saves the returned
-JSON into `sources/a10/`; `./lab serve --source a10` only reads it. A source with runner `local` runs on the Mac.
-
-```bash
-./lab gpu target INSTANCE_ID REGION        # the instance and region you were given; does not create/start it
-./lab gpu inspect                         # check status and disk retention
-./lab gpu ssh-config                      # after binding the dedicated key: pin host key, enable SSH/rsync transport
-./lab gpu bootstrap                       # upload local source and install the exact commit's precompiled GPU build
-./lab gpu status                          # installation log; repeat until BOOTSTRAP_EXIT=0
-./lab gpu verify                          # offline GPU/dummy-weight execution, real Lab03, JSON return, dependency records
-./lab gpu model                           # optional: download pretrained Qwen3-0.6B from official ModelScope
-./lab gpu model-status                    # wait for MODEL_EXIT=0
-./lab gpu verify --real-model             # optional pretrained inference validation
-./lab source new a10 --runner ecs --about "ECS, 1 x A10 24 GB"   # once per GPU source
-./lab 03 --source a10                     # sync, run on ECS, save lab03.json into sources/a10/
-./lab serve --source a10                  # local WebUI reading a10; it runs nothing
-./lab gpu install-skill                   # install/update the discoverable Codex skill
-```
-
-ECS downloads its own packages, the vLLM wheel and the model configs; the Mac only sends source. Inspect public bandwidth before a large download: below 10Mbps of public output bandwidth also caps downloads, and raising it is a billed change that needs approval. Network settings are never changed by bootstrap.
-
-Authentication is the local Workbench profile `vllm-lab`; credentials are never copied to ECS or committed. Target settings live in ignored
-`.gpu-target.json`. The helper includes uncommitted, nonignored source changes and the nested Lab repo, and excludes local virtualenvs, native
-libraries, models and caches. Remote environments live under `/root/vllm-lab` by default. Python changes can be synced; C++/CUDA changes still
-need a native rebuild. If source files are deleted, choose a fresh `--remote-root` and bootstrap, so stale Python modules cannot survive.
-
-Installation writes a source manifest, wheel metadata, resolved requirements and logs on ECS. Copy the resolved environment record and completed
-results back to the Mac before stopping. For a reclaimed instance, change the target and bootstrap again; a surviving disk can also be reattached
-or used to make a recovery image. The helper never creates a billed ECS automatically.
-
-Use `./lab gpu stop --confirm-instance INSTANCE_ID` only when ready to stop: it calls ECS **StopCharging**, then checks both `Stopped` and
-`StopCharging`. Cloud disks, snapshots and retained EIPs can still cost money. Stop/start preserves disk-installed environments when disks survive,
-but a Terminate-mode spot instance can still be reclaimed later. Turn off **Delete with instance** for disks you want to retain, accepting continued
-disk charges. Restarting also requires available GPU inventory.
-
-The [GPU runner skill](../skills/vllm-gpu-lab/SKILL.md) documents replacement recovery and cloud-side one-time economical stops.
+This checkout and the WebUI stay on the Mac; the GPU box only executes. A data source with runner `aws` runs there: `./lab 04 --source a10g` runs the
+probe on the box and saves the returned JSON into `sources/a10g/`, and `./lab serve --source a10g` only reads it. A source with runner `local` runs on
+the Mac. [AWS runner](aws-runner.md) has the commands, the cost limits and the known failures.
 
 ## Two common problems
 

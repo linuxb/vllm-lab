@@ -26,7 +26,7 @@ MODELS = ["Qwen/Qwen3-4B", "Qwen/Qwen3-0.6B"]
 BYTES = 2  # bf16 weights, activations and KV
 MAX_LEN = 8192
 # Below the 0.92 default: the extensible KV cache caps torch at weights plus the profiled activation peak, and capturing
-# an 8192-token prefill as a CUDA graph needs more. 0.84 still leaves 4672 blocks on a 24 GB A10 for decode2048 x 32 (4096).
+# an 8192-token prefill as a CUDA graph needs more. 0.84 still leaves 4672 blocks on a 24 GB card for decode2048 x 32 (4096).
 GPU_UTIL = 0.84
 
 # sweep id -> [(x, [(count, query_len, kv_len), ...])]; kv_len includes the query, as in `vllm bench forward`.
@@ -208,7 +208,24 @@ def main() -> None:
         # Label the run by its GPU: that is what the measured sections depend on.
         data["machine"] = {**machine(), "cpu": data["gpu"]["name"]}
         print(f"{data['gpu']['name']}: matmul {data['gpu']['matmulTflops']} TFLOP/s, copy {data['gpu']['copyGBs']} GB/s")
-    write(args.json, data)
+    write(
+        args.json,
+        data,
+        evidence={"models": "computed", **({"measured": "measured", "gpu": "measured"} if gpu else {})},
+        inputs="fixed step shapes in probe.py (SWEEPS)",
+        dtype="bfloat16",
+        units="time in microseconds, traffic in bytes, math in FLOPs",
+        **(
+            {
+                "weights": "dummy",
+                "warmup": "eager warmup, then one CUDA graph per step shape",
+                "window": "the model forward only: no sampling, scheduling or queueing",
+                "samples": "median of 30 replays per step shape",
+            }
+            if gpu
+            else {}
+        ),
+    )
 
 
 if __name__ == "__main__":

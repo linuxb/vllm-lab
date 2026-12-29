@@ -83,7 +83,7 @@ export default function Lab04Page() {
                 lead={
                     g
                         ? 'All dots on this page come from one GPU run. First the probe measures the two roofs of this card with plain PyTorch, then it times every step shape with vLLM.'
-                        : 'The counting part runs anywhere. To get the dots, measure on a GPU: ./lab 04 --source NAME with a data source whose runner is ecs.'
+                        : 'The counting part runs anywhere. To get the dots, measure on a GPU: ./lab 04 --source NAME with a data source whose runner is aws.'
                 }
             >
                 <div className="grid2">
@@ -141,11 +141,11 @@ export default function Lab04Page() {
                                             vLLM {g.vllm} · PyTorch {g.torch} · CUDA {g.cuda}
                                         </td>
                                     </tr>
-                                    {d.machine?.ecs && (
+                                    {d.machine?.aws && (
                                         <tr>
                                             <td>machine</td>
                                             <td>
-                                                ECS · source <code>{d.machine.ecs.source_commit.slice(0, 12)}</code>
+                                                AWS · source <code>{d.machine.aws.source_commit.slice(0, 12)}</code>
                                             </td>
                                         </tr>
                                     )}

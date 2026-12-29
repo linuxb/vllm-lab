@@ -4,7 +4,7 @@
 #   ./lab env                       check the toolchain (vLLM checkout + .venv, cached HF configs, node/npm)
 #   ./lab list                      list available labs
 #   ./lab source                    list the data sources (sources/<name>/: source.json + one labNN.json per lab)
-#   ./lab source new NAME --runner local|ecs [--about TEXT]
+#   ./lab source new NAME --runner local|aws [--about TEXT]
 #                                   create a data source; its runner says where its runs execute
 #   ./lab 03 --source NAME [args]   measure: run the lab 03 probe where NAME's runner says, save the data into NAME
 #   ./lab 03 [args...]              a scratch run here: build/lab03.json only, no data source
@@ -12,7 +12,7 @@
 #                                   read: pages on http://127.0.0.1:PORT/ (default 8766) showing NAME (default:
 #                                   the reference source); they never run anything, reload one after a run
 #   ./lab fmt [--check]             format the web code (Prettier) and the Python (ruff)
-#   ./lab gpu <command>             the ECS GPU box: target / bootstrap / verify / run / stop ...
+#   ./lab aws <command>             the AWS GPU box: start / bootstrap / status / verify / stop ... (docs/aws-runner.md)
 #
 # VLLM_SRC=/path/to/vllm points every probe at another checkout (e.g. a PR worktree);
 # the Python interpreter is always $VLLM_ROOT/.venv/bin/python (override with VLAB_PYTHON).
@@ -23,7 +23,6 @@ BUILD="$ROOT/build"
 VLLM_ROOT="$(cd "${VLLM_SRC:-$ROOT/..}" && pwd)"
 PY="${VLAB_PYTHON:-$ROOT/../.venv/bin/python}"
 SOURCES="$ROOT/labs/common/sources.py"
-GPU_LAB="$ROOT/skills/vllm-gpu-lab/scripts/gpu_lab.py"
 
 usage() { sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'; }
 
@@ -56,10 +55,6 @@ case "${1:-}" in
     aws)
         shift
         exec "$PY" "$ROOT/scripts/aws_gpu.py" "$@"
-        ;;
-    gpu)
-        shift
-        exec "$PY" "$GPU_LAB" --repo "$VLLM_ROOT" "$@"
         ;;
     source)
         shift
@@ -110,13 +105,6 @@ case "${1:-}" in
         if [[ "$runner" == aws ]]; then
             ((${#probe_args[@]} == 0)) || { echo 'AWS runs do not accept extra probe arguments.' >&2; exit 1; }
             exec "$PY" "$ROOT/scripts/aws_gpu.py" run "$id" --source "$source"
-        fi
-        if [[ "$runner" == ecs ]]; then
-            ((${#probe_args[@]} == 0)) || {
-                echo "Probe arguments are not passed to ECS runs: ./lab $id --source $source" >&2
-                exit 1
-            }
-            exec "$PY" "$GPU_LAB" --repo "$VLLM_ROOT" run "$id" --source "$source"
         fi
         run_probe "$id" "$BUILD/lab$id.json" ${probe_args[@]+"${probe_args[@]}"}
         "$PY" "$SOURCES" save "$source" "$id" "$BUILD/lab$id.json"

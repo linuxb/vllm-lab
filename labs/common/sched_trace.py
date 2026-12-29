@@ -21,6 +21,19 @@ from vllm.v1.request import Request, RequestStatus  # noqa: E402
 init_none_hash(sha256)
 
 
+def _count_evictions(pool) -> list[int]:
+    """Count the blocks that lose their cached prefix when the pool hands them out again."""
+    count, evict = [0], pool._maybe_evict_cached_block
+
+    def counted(block) -> bool:
+        evicted = evict(block)
+        count[0] += evicted
+        return evicted
+
+    pool._maybe_evict_cached_block = counted
+    return count
+
+
 @dataclass
 class Spec:
     id: str
@@ -66,9 +79,24 @@ def run(
         max_model_len=max(budget, (max_len // block_size + 2) * block_size),
     )
     pool = sched.kv_cache_manager.block_pool
+    evictions = _count_evictions(pool)
     hasher = get_request_block_hasher(block_size, sha256)
     by_id = {s.id: s for s in specs}
-    summary = {s.id: {"id": s.id, "arrive": s.arrive, "firstToken": None, "finish": None, "preemptions": 0, "hit": 0} for s in specs}
+    summary = {
+        s.id: {
+            "id": s.id,
+            "arrive": s.arrive,
+            "firstScheduled": None,
+            "firstToken": None,
+            "finish": None,
+            "preemptions": 0,
+            "hit": 0,
+            "recomputed": 0,
+        }
+        for s in specs
+    }
+    reached = dict.fromkeys(summary, 0)  # the furthest token each request has ever computed
+    peak = {"usedBlocks": 0, "sharedBlocks": 0, "tailSlots": 0, "waiting": 0}
     steps = []
 
     def make(s: Spec) -> Request:
@@ -127,6 +155,10 @@ def run(
             if status == RequestStatus.WAITING and summary[rid]["hit"] == 0:
                 summary[rid]["hit"] = hit
             sched_rows.append({"id": rid, "tokens": n, "kind": kind, "done": done, "hit": hit, "start": start})
+            if summary[rid]["firstScheduled"] is None:
+                summary[rid]["firstScheduled"] = step
+            summary[rid]["recomputed"] += max(0, min(start + n, reached[rid]) - start)
+            reached[rid] = max(reached[rid], start + n)
             if done:
                 s = by_id[rid]
                 sampled[rid] = s.outputs[nout] if s.outputs and nout < len(s.outputs) else 1000 + nout
@@ -139,6 +171,13 @@ def run(
         pool_now = _pool_snapshot(pool)
         running = [r.request_id for r in sched.running]
         waiting = [r.request_id for r in list(sched.kv_holding_waiting) + list(sched.waiting)]
+        now = {
+            "usedBlocks": sum(ref > 0 for ref in pool_now["ref"][1:]),  # block 0 is the null block
+            "sharedBlocks": sum(ref > 1 for ref in pool_now["ref"][1:]),
+            "tailSlots": sum(len(blocks[r.request_id]) * block_size - r.num_computed_tokens for r in sched.running),
+            "waiting": len(waiting),
+        }
+        peak = {k: max(v, now[k]) for k, v in peak.items()}
 
         req_ids = list(out.num_scheduled_tokens)
         model_out = ModelRunnerOutput(
@@ -183,4 +222,15 @@ def run(
         "requests": [{"id": s.id, "prompt": len(s.prompt), "maxTokens": s.max_tokens, "arrive": s.arrive, "label": s.label} for s in specs],
         "steps": steps,
         "summary": list(summary.values()),
+        "metrics": {
+            "steps": len(steps),
+            "promptTokens": sum(len(s.prompt) for s in specs),
+            "hitTokens": sum(s["hit"] for s in summary.values()),
+            "scheduledTokens": sum(st["used"] for st in steps),
+            "recomputedTokens": sum(s["recomputed"] for s in summary.values()),
+            "preemptions": sum(s["preemptions"] for s in summary.values()),
+            "evictions": evictions[0],
+            "waitSteps": [None if s["firstScheduled"] is None else s["firstScheduled"] - s["arrive"] for s in summary.values()],
+            "peak": peak,
+        },
     }

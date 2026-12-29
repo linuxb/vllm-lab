@@ -18,7 +18,7 @@ export function MixStep({ data, model }: { data: Lab04Data; model: ModelShape })
     if (decodeOnly === undefined || !ps.length)
         return (
             <Section id="mix" step="3 Riding along" title="A prompt chunk can ride along with the decodes" source="measured">
-                <p className="note">No GPU measurements yet: measure this lab on a GPU (./lab 04 --source NAME, runner ecs).</p>
+                <p className="note">No GPU measurements yet: measure this lab on a GPU (./lab 04 --source NAME, runner aws).</p>
             </Section>
         );
     const together = (p: number) => t('mix', p)! * 1000;

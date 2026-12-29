@@ -81,6 +81,11 @@ def main() -> None:
             "trace": trace,
             "stream": stream,
         },
+        evidence={"tokenize": "measured", "trace": "simulated", "stream": "simulated"},
+        inputs="one fixed prompt, a scripted continuation and two synthetic neighbours in probe.py",
+        seed=None,
+        samples="one deterministic replay",
+        units="time in scheduler steps, sizes in tokens and blocks",
     )
 
 

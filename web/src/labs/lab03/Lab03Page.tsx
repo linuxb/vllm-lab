@@ -65,26 +65,26 @@ export default function Lab03Page() {
             nav={NAV}
             res={res}
             chips={[
-                d.machine?.ecs ? 'ECS run' : 'Scheduler probe · CPU',
+                d.machine?.aws ? 'AWS run' : 'Scheduler probe · CPU',
                 d.gpu_check ? `${d.gpu_check.gpu} · CUDA verified` : 'The scheduler probe uses synthetic model output',
                 `${d.continuous.config.blockSize} tokens per block`,
             ]}
             onReload={reload}
         >
-            {d.machine?.ecs && (
+            {d.machine?.aws && (
                 <Section
                     id="execution"
-                    step="Your ECS run"
+                    step="Your AWS run"
                     title="Results from your GPU instance"
-                    lead="The replay below uses the real Scheduler on the ECS CPU with synthetic model output. The separate CUDA check runs vLLM generation on its GPU."
+                    lead="The replay below uses the real Scheduler on the instance's CPU with synthetic model output. The separate CUDA check runs vLLM generation on its GPU."
                 >
                     <div className="grid2">
                         <Card title="Lab03 scheduler trace">
                             <p>
-                                <strong>{d.machine.gpu ?? 'ECS'}</strong> · {d.machine.cpu}
+                                <strong>{d.machine.gpu ?? 'AWS'}</strong> · {d.machine.cpu}
                             </p>
                             <p className="muted">
-                                Source commit: <code>{d.machine.ecs.source_commit.slice(0, 12)}</code>
+                                Source commit: <code>{d.machine.aws.source_commit.slice(0, 12)}</code>
                             </p>
                             <table>
                                 <tbody>
@@ -131,7 +131,7 @@ export default function Lab03Page() {
                                 </>
                             ) : (
                                 <p>
-                                    No matching GPU check is saved for this instance. Run <code>./lab gpu verify</code>, then refresh.
+                                    No matching GPU check is saved for this instance. Run <code>./lab aws verify</code>, then refresh.
                                 </p>
                             )}
                         </Card>

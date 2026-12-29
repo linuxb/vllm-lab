@@ -90,7 +90,14 @@ def main() -> None:
             f"{m['name']:28s} {m['params'] / 1e9:6.2f}B  layers={m['layers']:3d} kv_heads={m['kv']:2d} head_dim={m['hd']:3d}"
             f"  KV/token={m['kvBytesPerToken'] / 1024:6.0f} KiB" + (f"  blocks@16GiB={m['vllmBlocksFor16GiB']}" if "vllmBlocksFor16GiB" in m else "")
         )
-    write(args.json, {"blockSize": BLOCK, "models": models})
+    write(
+        args.json,
+        {"blockSize": BLOCK, "models": models},
+        evidence={"blockSize": "computed", "models": "computed"},
+        inputs="model configs (local cache and public values in probe.py)",
+        dtype="bfloat16",
+        units="bytes and blocks",
+    )
 
 
 if __name__ == "__main__":

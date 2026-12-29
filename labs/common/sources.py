@@ -1,14 +1,15 @@
 """Data sources: named folders of lab data, one folder per machine you measure on.
 
     sources/<name>/source.json   what the source is: where its runs execute, a description, when each lab was measured
-    sources/<name>/labNN.json    the data one lab's probe returned there
+    sources/<name>/labNN.json    the data one lab's probe returned there, from its latest run
+    sources/<name>/runs/<id>.json  every run, by run id: baselines stay available after a rerun
 
 sources/ is generated data, ignored by git: ./lab NN --source NAME fills it.
 At most one source has "reference": true: ./lab serve shows it when no --source is given, and pages fall back to it for any
 lab or section the served source does not have. The first source you create gets the flag.
 
     ./lab source                                         list the sources
-    ./lab source new NAME --runner local|ecs [--about T]   create one (runner: this machine, or the ECS GPU box)
+    ./lab source new NAME --runner local|aws [--about T]   create one (runner: this machine, or the AWS GPU box)
 """
 
 import argparse
@@ -20,7 +21,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2] / "sources"
 NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
-RUNNERS = ("local", "ecs", "aws")
+RUNNERS = ("local", "aws")
 
 
 class SourceError(Exception):
@@ -41,7 +42,7 @@ def load(name: str) -> dict:
     meta = folder(name) / "source.json"
     if not meta.exists():
         have = ", ".join(names()) or "none"
-        raise SourceError(f"No data source {name!r} (have: {have}). Create it first: ./lab source new {name} --runner local|ecs")
+        raise SourceError(f"No data source {name!r} (have: {have}). Create it first: ./lab source new {name} --runner local|aws")
     return json.loads(meta.read_text())
 
 
@@ -72,30 +73,40 @@ def create(name: str, runner: str, about: str = "") -> None:
 
 
 def _strip_instance(data: dict) -> None:
-    # Pages show only the source commit of an ECS run. The instance and region change from session to session; the full download
-    # stays in build/ecs/.
-    machine = data.get("machine")
-    if isinstance(machine, dict) and isinstance(machine.get("ecs"), dict):
-        machine["ecs"] = {"source_commit": machine["ecs"].get("source_commit", "")}
+    # Which instance ran it is not part of the result; the full download stays in build/aws/.
     if isinstance(data.get("gpu_check"), dict):
         for key in ("instance_id", "region"):
             data["gpu_check"].pop(key, None)
 
 
+def _archive(name: str, data: dict) -> None:
+    runs = folder(name) / "runs"
+    runs.mkdir(exist_ok=True)
+    (runs / f"{data['run']['id']}.json").write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")))
+
+
 def save(name: str, lab_id: str, result: Path) -> Path:
-    """Store one lab's probe output in a source and record the run in its source.json."""
+    """Store one lab's probe output in a source, keep it in runs/, and record the run in its source.json."""
     meta = load(name)
     data = json.loads(result.read_text())
     if not isinstance(data, dict):
         raise SourceError(f"{result} is not a JSON object.")
     _strip_instance(data)
     target = folder(name) / f"lab{lab_id}.json"
+    if target.exists():
+        previous = json.loads(target.read_text())
+        if "run" not in previous:  # a result without a run record is not in runs/ yet
+            taken = re.sub(r"[^0-9T]", "", meta.get("labs", {}).get(lab_id, {}).get("measuredAt", "")[:19]) or "undated"
+            _archive(name, {**previous, "run": {"id": f"lab{lab_id}-{taken}-norecord"}})
+    data.setdefault("run", {"id": f"lab{lab_id}-{dt.datetime.now(dt.timezone.utc):%Y%m%dT%H%M%SZ}"})
+    _archive(name, data)
     target.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")))
-    machine = data.get("machine") if isinstance(data.get("machine"), dict) else {}
-    meta.setdefault("labs", {})[lab_id] = {"measuredAt": _now(), "machine": machine.get("summary", "")}
+    machine = data.get("machine")
+    summary = machine.get("summary", "") if isinstance(machine, dict) else ""
+    meta.setdefault("labs", {})[lab_id] = {"measuredAt": _now(), "machine": summary, "run": data["run"]["id"]}
     meta["labs"] = dict(sorted(meta["labs"].items()))
     _write_meta(name, meta)
-    print(f"Saved lab {lab_id} into data source {name}: sources/{name}/{target.name}")
+    print(f"Saved lab {lab_id} into data source {name}: sources/{name}/{target.name} (run {data['run']['id']})")
     return target
 
 
@@ -118,9 +129,9 @@ def main() -> None:
     cmd.add_parser("list", help="list the data sources")
     new = cmd.add_parser("new", help="create a data source")
     new.add_argument("name")
-    new.add_argument("--runner", choices=RUNNERS, required=True, help="where its runs execute: this machine, or the ECS GPU box")
+    new.add_argument("--runner", choices=RUNNERS, required=True, help="where its runs execute: this machine, or the AWS GPU box")
     new.add_argument("--about", default="", help="a description, e.g. the machine")
-    # Used by ./lab and the ECS helper, not by hand.
+    # Used by ./lab, not by hand.
     cmd.add_parser("runner").add_argument("name")
     save_p = cmd.add_parser("save")
     save_p.add_argument("name")

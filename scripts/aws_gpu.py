@@ -5,10 +5,10 @@ import base64
 import datetime as dt
 import fcntl
 import gzip
-import importlib.util
 import json
 import shlex
 import subprocess
+import sys
 import tempfile
 import time
 import uuid
@@ -17,6 +17,10 @@ from pathlib import Path
 LAB = Path(__file__).resolve().parents[1]
 REPO = LAB.parent
 STATE = LAB / "build/aws"
+sys.path[:0] = [str(LAB / "labs/common"), str(LAB / "scripts/gpu")]
+
+import sources  # noqa: E402
+from pack import pack  # noqa: E402
 
 
 def aws(service, operation, params=None, region=None):
@@ -87,12 +91,7 @@ def execute(command, timeout=600):
         if result["Status"] in {"Pending", "InProgress", "Delayed"}:
             continue
         if result["Status"] != "Success":
-            raise RuntimeError(
-                result.get("StandardOutputContent", "")
-                + result.get("StandardErrorContent", "")
-                + "\n"
-                + result["Status"]
-            )
+            raise RuntimeError(result.get("StandardOutputContent", "") + result.get("StandardErrorContent", "") + "\n" + result["Status"])
         return result.get("StandardOutputContent", "")
     raise TimeoutError("SSM command still running: " + command_id)
 
@@ -100,27 +99,19 @@ def execute(command, timeout=600):
 def fetch(remote, local):
     encoded = execute("gzip -c " + shlex.quote(remote) + " | base64 -w0")
     if len(encoded) >= 23000:
-        raise RuntimeError(
-            "Result exceeds SSM inline output; fetch a smaller artifact "
-            "to avoid truncation."
-        )
+        raise RuntimeError("Result exceeds SSM inline output; fetch a smaller artifact to avoid truncation.")
     data = gzip.decompress(base64.b64decode(encoded.strip()))
     local.parent.mkdir(parents=True, exist_ok=True)
     local.write_bytes(data)
 
 
 def sync():
-    spec = importlib.util.spec_from_file_location(
-        "ecs_pack", LAB / "skills/vllm-gpu-lab/scripts/gpu_lab.py"
-    )
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
     t = target()
     root = t["root"]
     endpoint = f"https://s3.{t['region']}.amazonaws.com"
     with tempfile.TemporaryDirectory() as temp:
         archive = Path(temp) / "source.tar.gz"
-        manifest = module.Runner(REPO, {"remote_root": root}).pack(archive)
+        manifest = pack(REPO, archive)
         bucket = "vllm-lab-transfer-" + t["account"] + "-" + uuid.uuid4().hex[:8]
         created = False
         uploaded = False
@@ -152,15 +143,7 @@ def sync():
                 "put-bucket-encryption",
                 {
                     "Bucket": bucket,
-                    "ServerSideEncryptionConfiguration": {
-                        "Rules": [
-                            {
-                                "ApplyServerSideEncryptionByDefault": {
-                                    "SSEAlgorithm": "AES256"
-                                }
-                            }
-                        ]
-                    },
+                    "ServerSideEncryptionConfiguration": {"Rules": [{"ApplyServerSideEncryptionByDefault": {"SSEAlgorithm": "AES256"}}]},
                 },
             )
             cmd = [
@@ -201,24 +184,14 @@ def sync():
                 ],
                 text=True,
             ).strip()
-            command = (
-                "set -eu; mkdir -p "
-                + shlex.quote(root + "/vllm")
-                + "; curl -fsSL --retry 2 "
-                + shlex.quote(url)
-            )
-            command += (
-                " -o /tmp/vllm-source.tar.gz; tar -xzf /tmp/vllm-source.tar.gz -C "
-                + shlex.quote(root + "/vllm")
-            )
+            command = "set -eu; mkdir -p " + shlex.quote(root + "/vllm") + "; curl -fsSL --retry 2 " + shlex.quote(url)
+            command += " -o /tmp/vllm-source.tar.gz; tar -xzf /tmp/vllm-source.tar.gz -C " + shlex.quote(root + "/vllm")
             command += "; rm /tmp/vllm-source.tar.gz; printf SOURCE_SYNC_OK"
             print(execute(command))
             (STATE / "source.json").write_text(json.dumps(manifest, indent=2) + "\n")
         finally:
             if uploaded:
-                aws(
-                    "s3api", "delete-object", {"Bucket": bucket, "Key": "source.tar.gz"}
-                )
+                aws("s3api", "delete-object", {"Bucket": bucket, "Key": "source.tar.gz"})
             if created:
                 aws("s3api", "delete-bucket", {"Bucket": bucket})
 
@@ -226,18 +199,8 @@ def sync():
 def bootstrap():
     sync()
     root = target()["root"]
-    # The shared installer uses the official PyPI index outside mainland China.
-    cmd = (
-        "mkdir -p "
-        + shlex.quote(root + "/state")
-        + "; nohup env VLAB_PYPI_INDEX=https://pypi.org/simple "
-        "VLAB_CUDA_HOME=/usr/local/cuda bash "
-    )
-    cmd += (
-        shlex.quote(root + "/vllm/lab/skills/vllm-gpu-lab/scripts/bootstrap.sh")
-        + " "
-        + shlex.quote(root)
-    )
+    cmd = "mkdir -p " + shlex.quote(root + "/state") + "; nohup env VLAB_CUDA_HOME=/usr/local/cuda bash "
+    cmd += shlex.quote(root + "/vllm/lab/scripts/gpu/bootstrap.sh") + " " + shlex.quote(root)
     cmd += " >/root/vllm-lab/state/launch.log 2>&1 </dev/null &"
     print(execute(cmd))
     print("Installation launched; ./lab aws status shows progress.")
@@ -276,23 +239,11 @@ def run(lab_id, source=None):
     if not lab_id.isdigit() or len(lab_id) != 2:
         raise ValueError("Lab ID must contain two digits")
     if source:
-        import sys
-
-        sys.path.insert(0, str(LAB / "labs/common"))
-        import sources
-
         if sources.load(source)["runner"] != "aws":
             raise ValueError("Source must use runner aws")
     root = target()["root"]
-    command = (
-        "set -euo pipefail; source "
-        + shlex.quote(root + "/env.sh")
-        + "; cd "
-        + shlex.quote(root + "/vllm/lab")
-    )
-    command += (
-        "; exec flock -n " + shlex.quote(root + "/state/lab.flock") + " ./lab " + lab_id
-    )
+    command = "set -euo pipefail; source " + shlex.quote(root + "/env.sh") + "; cd " + shlex.quote(root + "/vllm/lab")
+    command += "; exec flock -n " + shlex.quote(root + "/state/lab.flock") + " ./lab " + lab_id
     print(execute("bash -c " + shlex.quote(command), timeout=1800))
     output = STATE / ("lab" + lab_id + ".json")
     fetch(root + "/vllm/lab/build/lab" + lab_id + ".json", output)
@@ -302,6 +253,8 @@ def run(lab_id, source=None):
         "source_commit": provenance["commit"],
         "source_sha256": provenance["sha256"],
     }
+    if "run" in data:  # the box has no git history of this repo
+        data["run"]["labCommit"] = provenance["lab_commit"]
     record = STATE / "gpu-check.json"
     if record.exists():
         check = json.loads(record.read_text())
@@ -319,17 +272,9 @@ def run(lab_id, source=None):
 
 def verify():
     root = target()["root"]
-    command = (
-        "set -euo pipefail; source "
-        + shlex.quote(root + "/env.sh")
-        + "; cd "
-        + shlex.quote(root + "/vllm")
-    )
-    command += (
-        "; export HF_HUB_OFFLINE=1 VLAB_SMOKE_DUMMY=1 VLAB_SMOKE_OUTPUT="
-        + shlex.quote(root + "/state/smoke.json")
-    )
-    command += "; .venv/bin/python lab/skills/vllm-gpu-lab/scripts/smoke.py"
+    command = "set -euo pipefail; source " + shlex.quote(root + "/env.sh") + "; cd " + shlex.quote(root + "/vllm")
+    command += "; export HF_HUB_OFFLINE=1 VLAB_SMOKE_DUMMY=1 VLAB_SMOKE_OUTPUT=" + shlex.quote(root + "/state/smoke.json")
+    command += "; .venv/bin/python lab/scripts/gpu/smoke.py"
     print(execute("bash -c " + shlex.quote(command), timeout=900))
     fetch(root + "/state/smoke.json", STATE / "gpu-check.json")
     check = json.loads((STATE / "gpu-check.json").read_text())
@@ -343,18 +288,14 @@ def verify():
     )
     (STATE / "gpu-check.json").write_text(json.dumps(check, indent=2) + "\n")
     run("03", target()["source"])
-    fetch(
-        root + "/state/requirements.resolved.txt", STATE / "requirements.resolved.txt"
-    )
+    fetch(root + "/state/requirements.resolved.txt", STATE / "requirements.resolved.txt")
 
 
 def stop(confirm):
     t = target()
     if confirm != t["instance_id"]:
         raise ValueError("Confirm the exact instance ID")
-    print(
-        json.dumps(aws("ec2", "stop-instances", {"InstanceIds": [confirm]}), indent=2)
-    )
+    print(json.dumps(aws("ec2", "stop-instances", {"InstanceIds": [confirm]}), indent=2))
 
 
 def start(minutes):
@@ -376,9 +317,7 @@ def start(minutes):
                 if "ResourceNotFoundException" not in str(error):
                     raise
             else:
-                if json.loads(pending["Target"]["Input"]) != {
-                    "InstanceIds": [instance_id]
-                }:
+                if json.loads(pending["Target"]["Input"]) != {"InstanceIds": [instance_id]}:
                     raise RuntimeError("Previous stop schedule has a different target")
                 aws("scheduler", "delete-schedule", {"Name": previous})
         now = dt.datetime.now(dt.UTC)

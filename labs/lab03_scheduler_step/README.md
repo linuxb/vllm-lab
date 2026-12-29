@@ -25,6 +25,9 @@ There are only three rules:
 For every step the page shows: why the scheduler did what it did (a generated explanation), which lines of a simplified `schedule()` made the
 call, how the token budget was split, the token progress of every request, and the KV block pool with its free queue.
 
+Each scenario's JSON also has a `metrics` section: hit, scheduled and recomputed tokens, preemptions, evictions, wait in steps, and peak block use.
+[docs/report.md](../../docs/report.md) defines each one. They count scheduler steps, never seconds.
+
 ## Run it
 
 ```bash

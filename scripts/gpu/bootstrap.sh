@@ -30,7 +30,7 @@ export UV_LINK_MODE=copy
 export UV_HTTP_TIMEOUT=120
 export UV_CONCURRENT_DOWNLOADS=4
 export UV_CONCURRENT_BUILDS=2
-export UV_DEFAULT_INDEX="${VLAB_PYPI_INDEX:-https://mirrors.aliyun.com/pypi/simple}"
+export UV_DEFAULT_INDEX="${VLAB_PYPI_INDEX:-https://pypi.org/simple}"
 if ! command -v uv >/dev/null; then
     curl -fLsS --retry 2 https://astral.sh/uv/0.12.0/install.sh -o "$STATE/install-uv.sh"
     UV_UNMANAGED_INSTALL="$ROOT/tools" sh "$STATE/install-uv.sh"
@@ -58,19 +58,15 @@ VLLM_PRECOMPILED_WHEEL_COMMIT="$("$PY" -c 'import json; print(json.load(open(".g
 export VLLM_PRECOMPILED_WHEEL_COMMIT
 SETUPTOOLS_SCM_PRETEND_VERSION_FOR_VLLM="$(cat "$STATE/version.txt")"
 export SETUPTOOLS_SCM_PRETEND_VERSION_FOR_VLLM
-constraints=()
-LOCK="$REPO/lab/skills/vllm-gpu-lab/assets/requirements.lock"
-# The lock pins one CUDA variant's builds; skip it when the wheel variant has moved on.
-if grep -q "^torch==.*+$VARIANT\$" "$LOCK" 2>/dev/null; then constraints=(--constraint "$LOCK"); fi
 echo 'Installing pinned vLLM and PyTorch dependencies...'
 TORCH_VERSION="$(sed -n 's/^torch==\([^ ]*\).*$/\1/p' requirements/build/cuda.txt)"
-uv pip install --python "$PY" "torch==$TORCH_VERSION" --torch-backend="$VARIANT" "${constraints[@]}"
-uv pip install --python "$PY" -r requirements/build/cuda.txt --torch-backend="$VARIANT" "${constraints[@]}"
+uv pip install --python "$PY" "torch==$TORCH_VERSION" --torch-backend="$VARIANT"
+uv pip install --python "$PY" -r requirements/build/cuda.txt --torch-backend="$VARIANT"
 # setup.py downloads the precompiled wheel of VLLM_PRECOMPILED_WHEEL_COMMIT itself.
 SETUPTOOLS_SCM_PRETEND_VERSION="$SETUPTOOLS_SCM_PRETEND_VERSION_FOR_VLLM" \
-    uv pip install --python "$PY" --no-deps --no-build-isolation -e . "${constraints[@]}"
-uv pip install --python "$PY" -r requirements/cuda.txt --torch-backend="$VARIANT" "${constraints[@]}"
-uv pip install --python "$PY" -r requirements/lint.txt pytest "${constraints[@]}"
+    uv pip install --python "$PY" --no-deps --no-build-isolation -e .
+uv pip install --python "$PY" -r requirements/cuda.txt --torch-backend="$VARIANT"
+uv pip install --python "$PY" -r requirements/lint.txt pytest
 uv pip check --python "$PY"
 test -d .git || git init -q
 .venv/bin/pre-commit install

@@ -8,7 +8,7 @@ export interface Lab03Data {
         cpu?: string;
         vllm?: string;
         gpu?: string;
-        ecs?: { source_commit: string };
+        aws?: { source_commit: string };
     };
     gpu_check?: {
         verified_at: string;
