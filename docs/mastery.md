@@ -119,10 +119,10 @@ Break Q's TTFT into its parts, then predict what `--long-prefill-token-threshold
   1. Running requests are scheduled first. N1 is already running in the middle of its prefill and takes the whole budget, so Q waits for
      budget, not for compute: its TTFT is the time waiting for a step that has room, plus the step that runs its prefill and samples
      its first token, plus detokenizing and streaming in the front end.
-  2. With the threshold at 128, N1 gets 128 tokens a step and Q's 6 tokens fit into step 1, so Q's TTFT drops by a step, while N1 now
-     needs 6 steps instead of 3 for its prefill. The budget is shared, so one request's gain is another's loss.
-  3. The threshold is not applied when only one request is eligible: there is nobody to starve, so a lone long prompt keeps the whole
-     budget.
+  2. With the threshold at 128, N1 gets 128 tokens in step 1 and Q's 6 tokens fit beside it, so Q's TTFT drops by a step, while N1 now
+     needs 5 steps instead of 3 for its prefill (256, 128, 128, 128, 60). The budget is shared, so one request's gain is another's loss.
+  3. The threshold is not applied when only one request is eligible: there is nobody to starve, so N1, alone in step 0, still gets the
+     whole 256. Capped from the start, it would need 6 steps.
   4. Q's wait costs a whole N1-sized step, not 6 tokens' worth: what sets a request's latency is the other tokens in its steps.
 - **Follow-up**: Make N1 7,000 tokens instead of 700, with no threshold. How long does Q wait now, and is a fixed threshold still the
   right tool?
