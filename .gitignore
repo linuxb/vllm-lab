@@ -8,6 +8,9 @@ __pycache__/
 # Local code-intelligence index (codegraph init)
 .codegraph/
 
+# Claude Code settings for this machine only
+.claude/settings.local.json
+
 # Scratch runs, and the AWS runner's receipts and downloads
 build/
 
