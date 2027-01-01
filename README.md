@@ -80,8 +80,9 @@ The order follows how modern distributed inference grew: one engine's KV cache a
 then prefill/decode disaggregation and a shared KV pool. Lab numbers stay as they were, so links keep working; the order you work in is the
 order of the tracks. Probes, pages and collectors are prepared with AI help (a new page reuses `web/src/components/`); the time goes into
 the design behind each Lab, the vLLM source and PRs. A Lab is done when its [mastery questions](docs/mastery.md) pass a Socratic interview
-and the later review rounds. Each core Lab (09, 07, 05, 06, 10A) also ends in one [architecture decision](docs/mastery.md#architecture-decision) argued
-from the same evidence. Every track except Track 2 runs on this Mac.
+and the later review rounds. Each core Lab (09, 07, 05, 06, 10A) also ends in one
+[architecture decision](docs/mastery.md#architecture-decision) argued from the same evidence.
+Every track except Track 2 runs on this Mac.
 
 | Track | # | Lab | Runs on | Status |
 | --- | --- | --- | --- | --- |

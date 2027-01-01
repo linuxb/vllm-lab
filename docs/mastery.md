@@ -59,7 +59,8 @@ Every round is an interrogation, not a quiz. The assistant runs it the same way 
    first in the next round; a Lab is mastered when it has no open questions and has passed a cumulative round.
 
 "Review Lab NN" (「验收 Lab NN」) starts the full interview at its first question, or continues one that was interrupted.
-The learner does not have to mention the decision or prepare a draft. Before asking, the assistant reads the Lab's questions, its latest run and its README.
+The learner does not have to mention the decision or prepare a draft. Before asking, the assistant reads the Lab's questions, its latest run
+and its README.
 
 ## Architecture decision
 
