@@ -22,12 +22,22 @@ export function SourceBadge({ section }: { section: string }) {
     );
 }
 
-export function Section(props: { id: string; step: string; title: string; source?: string; lead?: ReactNode; children: ReactNode }) {
+/** The Chinese reading of the English text right before it. Text on charts and controls stays English only. */
+export const Zh = ({ children }: { children: ReactNode }) => (
+    <span className="zh" lang="zh-CN">
+        {children}
+    </span>
+);
+
+export function Section(props: { id: string; step: string; title: string; zh?: string; source?: string; lead?: ReactNode; children: ReactNode }) {
     return (
         <section id={props.id}>
             <div className="sec-head">
                 <span className="step">{props.step}</span>
-                <h2>{props.title}</h2>
+                <h2>
+                    {props.title}
+                    {props.zh && <Zh>{props.zh}</Zh>}
+                </h2>
                 {props.source && <SourceBadge section={props.source} />}
             </div>
             {props.lead && <p className="lead">{props.lead}</p>}
@@ -41,14 +51,21 @@ export interface TableData {
     rows: (string | number)[][];
 }
 
-export function Card(props: { title?: ReactNode; tools?: ReactNode; table?: TableData; children?: ReactNode }) {
+export function Card(props: { title?: ReactNode; zh?: string; tools?: ReactNode; table?: TableData; children?: ReactNode }) {
     const [showTable, setShowTable] = useState(false);
-    const { title, tools, table, children } = props;
+    const { title, zh, tools, table, children } = props;
     return (
         <div className="card">
             {(title || tools || table) && (
                 <div className="card-head">
-                    {typeof title === 'string' ? <h3>{title}</h3> : (title ?? <span />)}
+                    {typeof title === 'string' ? (
+                        <h3>
+                            {title}
+                            {zh && <Zh>{zh}</Zh>}
+                        </h3>
+                    ) : (
+                        (title ?? <span />)
+                    )}
                     <div className="card-tools">
                         {tools}
                         {table && (

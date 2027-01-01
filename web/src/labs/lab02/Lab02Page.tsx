@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { LabLoading, LabShell } from '../../components/LabShell.tsx';
+import { Zh } from '../../components/ui.tsx';
 import { useLabData } from '../../lib/api.ts';
 import { FloorStep } from './FloorStep.tsx';
 import { KvStep } from './KvStep.tsx';
@@ -30,11 +31,16 @@ export default function Lab02Page() {
         <LabShell
             id="02"
             title="Lab02 · The HBM ledger"
+            zh="显存账本"
             lead={
                 <>
                     GPU memory (HBM) holds two big things: the model weights and the KV cache. The weights decide whether the model can run at all;
                     the KV cache decides how many requests can run at once and how long each one can be. This page does the math with vLLM's own
                     classes, then shows how memory bandwidth caps the speed of decode.
+                    <Zh>
+                        GPU 显存（HBM）里有两大件：模型权重和 KV cache。权重决定模型能不能跑起来；KV cache
+                        决定能同时跑多少请求、每个请求能有多长。这一页用 vLLM 自己的类来算账，再看显存带宽怎样给 decode 的速度封顶。
+                    </Zh>
                 </>
             }
             nav={NAV}

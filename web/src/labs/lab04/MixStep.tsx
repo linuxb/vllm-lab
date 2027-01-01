@@ -2,7 +2,7 @@
 // Measured: 32 decodes + P prompt tokens in one step, against the same work as two separate steps.
 import { useState } from 'react';
 import { LineChart } from '../../components/LineChart.tsx';
-import { Card, Counter, Section, Takeaway, Why } from '../../components/ui.tsx';
+import { Card, Counter, Section, Takeaway, Why, Zh } from '../../components/ui.tsx';
 import { fmtInt, fmtMs } from '../../lib/format.ts';
 import { measuredS } from './model.ts';
 import { short, SWEEPS, type Lab04Data, type ModelShape } from './types.ts';
@@ -17,8 +17,17 @@ export function MixStep({ data, model }: { data: Lab04Data; model: ModelShape })
     const ps = model.sweeps.mix.map((r) => r.x).filter((p) => p > 0 && t('mix', p) !== undefined && t('prefill', p) !== undefined);
     if (decodeOnly === undefined || !ps.length)
         return (
-            <Section id="mix" step="3 Riding along" title="A prompt chunk can ride along with the decodes" source="measured">
-                <p className="note">No GPU measurements yet: measure this lab on a GPU (./lab 04 --source NAME, runner aws).</p>
+            <Section
+                id="mix"
+                step="3 Riding along"
+                title="A prompt chunk can ride along with the decodes"
+                zh="一小块 prompt 可以搭 decode 的顺风车"
+                source="measured"
+            >
+                <p className="note">
+                    No GPU measurements yet: measure this lab on a GPU (./lab 04 --source NAME, runner aws).
+                    <Zh>还没有 GPU 实测数据：请在 GPU 上运行这个 Lab（./lab 04 --source NAME，runner 为 aws）。</Zh>
+                </p>
             </Section>
         );
     const together = (p: number) => t('mix', p)! * 1000;
@@ -35,6 +44,7 @@ export function MixStep({ data, model }: { data: Lab04Data; model: ModelShape })
             id="mix"
             step="3 Riding along"
             title="A small prompt chunk rides along with the decodes cheaply; a big one does not"
+            zh="小块 prompt 搭 decode 的顺风车很便宜，大块就不行"
             source="measured"
             lead={
                 <>
@@ -42,6 +52,12 @@ export function MixStep({ data, model }: { data: Lab04Data; model: ModelShape })
                     timed <b>32 decodes (512 tokens of history each) plus a fresh prompt chunk of P tokens</b> in one step, and the same work as two
                     steps: the 32 decodes alone, then the prompt alone. This is what vLLM does every step with chunked prefill: running decodes go
                     first, and the rest of the token budget is filled with prompt tokens (Lab 03, the chunked scenario).
+                    <Zh>
+                        第 1 节说明，32 个 decode 会让大部分 tensor core 闲着。那么同一步里顺便算一段新 prompt 会怎样？我们给两种做法计时：
+                        <b>32 个 decode（各有 512 个 token 的历史）加一段 P 个 token 的新 prompt</b> 放在同一步；同样的工作分成两步，先单独跑 32 个
+                        decode，再单独跑 prompt。开启分块 prefill 后，vLLM 每一步都在这样做：正在跑的 decode 优先，剩下的 token 预算用 prompt
+                        填满（Lab 03 的 chunked 场景）。
+                    </Zh>
                 </>
             }
         >
@@ -109,12 +125,29 @@ export function MixStep({ data, model }: { data: Lab04Data; model: ModelShape })
                     </>
                 )}{' '}
                 <strong>And it is never free for the decodes:</strong> all 32 requests wait for the whole mixed step before they get their next token.
+                <Zh>
+                    <strong>为什么小块能省时间：</strong>分两步要把全部权重读两遍，混在一步只读一遍，而小块的数学藏在等显存的时间里。
+                    <strong>为什么后来不省了：</strong>一步过了拐点，每个 prompt token 无论搭不搭车，都要付自己的数学时间，没有东西可以分摊了。
+                    {worse.length > 0 && (
+                        <>
+                            在这张卡上，混入 {worse.map((x) => fmtInt(x)).join('、')} 个 token 的小块，甚至比分成两步还慢（加上{' '}
+                            <code>--profile-dir</code> 重跑 bench，可以看到是哪个 kernel 造成的）。
+                        </>
+                    )}
+                    <strong>而且对 decode 来说从来不是免费的：</strong>32 个请求都要等整个混合步骤结束，才能拿到下一个 token。
+                </Zh>
             </Why>
             <Takeaway>
                 So chunked prefill is not mainly a trick to save GPU time. Its real job is latency: running requests keep getting a token every step
                 while a long prompt is read in pieces. <code>max_num_batched_tokens</code> sets the size of the pieces. Small: short steps and smooth
                 decodes, but the new request waits longer for its first token (TTFT). Large: the prompt finishes in fewer steps, but each of those
                 steps delays the next token of every running request (TPOT). Lab 05 turns this knob and measures both.
+                <Zh>
+                    所以分块 prefill 主要不是为了省 GPU 时间，它真正的作用在延迟上：长 prompt 一段段读的时候，正在跑的请求每步仍然能拿到 token。
+                    <code>max_num_batched_tokens</code> 决定每段多大。调小：每步短、decode 平稳，但新请求要等更久才有第一个
+                    token（TTFT）。调大：prompt 用更少的步数读完，但每一步都会推迟所有正在跑的请求的下一个 token（TPOT）。Lab 05
+                    会拧这个旋钮，把两者都测出来。
+                </Zh>
             </Takeaway>
         </Section>
     );

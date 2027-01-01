@@ -26,7 +26,10 @@ when you edit vLLM, not for work in this repo.
   the network.
 - **The repo is public.** No instance IDs, regions, IPs, account IDs or credentials, and no personal plans, dates or progress.
 - **Docs describe the current state.** Rewrite the section that changed; no change logs, dated notes or correction sections.
-- **Docs and page text use simple English.** Card text follows the language rules in `docs/cards.md`.
+- **Docs use simple English; page text is English with its Chinese reading below.** Headings, explanations, questions, takeaways and reference tables
+  carry both: pass `zh` to `Section` / `Card` / `LabShell`, and put `<Zh>…</Zh>` right behind the English text. Everything that belongs to a chart
+  or a control stays English only: chart titles, axes, legends, tooltips, readouts, data tables, buttons and navigation. The Chinese is plain
+  everyday language and keeps code names and terms such as prefill, decode, token and batch. Card text follows `docs/cards.md`.
 - **Work on `main`.** No feature branches.
 
 ## Before you commit

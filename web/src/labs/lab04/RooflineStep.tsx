@@ -1,6 +1,6 @@
 // Step 2: every measured step on the roofline chart: x = FLOPs per byte, y = achieved TFLOP/s,
 // under the datasheet roof and the roof this GPU really reaches (a big matmul and a big copy).
-import { Card, Counter, Legend, Section, Takeaway, Why } from '../../components/ui.tsx';
+import { Card, Counter, Legend, Section, Takeaway, Why, Zh } from '../../components/ui.tsx';
 import { fmtInt, fmtMs } from '../../lib/format.ts';
 import { measuredS, ridge, type Roofs } from './model.ts';
 import { RooflineChart, type Roof, type RoofSeries } from './RooflineChart.tsx';
@@ -51,12 +51,18 @@ export function RooflineStep({ data, model, roofs }: { data: Lab04Data; model: M
             id="roofline"
             step="2 The roofline"
             title="One picture for every step: how much math per byte, how fast"
+            zh="一张图看所有步骤：每个字节做多少数学，做得多快"
             source="measured"
             lead={
                 <>
                     The roofline chart puts each step at its <b>arithmetic intensity</b> (x: FLOPs per byte moved) and the speed it reached (y:
                     TFLOP/s). No step can go above the roof: on the left the roof slants up, because there the speed is “bytes per second × FLOPs per
                     byte”; on the right it is flat, because the tensor cores cannot go faster. The two parts meet at the ridge point.
+                    <Zh>
+                        屋顶线图把每一步放在它的<b>算术强度</b>
+                        （横轴：每搬一个字节做多少次运算）和达到的速度（纵轴：TFLOP/s）上。没有哪一步能越过屋顶：左边的屋顶是斜的，因为那里的速度等于“每秒字节数
+                        × 每字节运算数”；右边是平的，因为 tensor core 不可能更快。两段相交的地方就是拐点。
+                    </Zh>
                 </>
             }
         >
@@ -103,6 +109,7 @@ export function RooflineStep({ data, model, roofs }: { data: Lab04Data; model: M
                 ) : (
                     <p className="note">
                         No GPU measurements yet: measure this lab on a GPU (./lab 04 --source NAME, runner aws) to place the steps on the chart.
+                        <Zh>还没有 GPU 实测数据：请在 GPU 上运行这个 Lab（./lab 04 --source NAME，runner 为 aws）。有了数据，步骤才能画到图上。</Zh>
                     </p>
                 )}
             </Card>
@@ -116,11 +123,26 @@ export function RooflineStep({ data, model, roofs }: { data: Lab04Data; model: M
                 {roofs.sheet
                     ? ' the datasheet roof assumes full clocks, which a card at its power limit cannot hold under heavy math (see “The GPU” above).'
                     : ' this card has no public datasheet, so no datasheet roof is drawn.'}
+                <Zh>
+                    <strong>从左到右跟着每种颜色看。</strong>蓝色（短历史 decode）随着 batch
+                    变大，沿着斜屋顶往上爬：每多一个请求，数学增加而字节几乎不变，所以点同时往右、往上走。紫色（长历史
+                    decode）几乎不往右走：每个新请求都带来自己的 KV，字节和数学一起涨。橙色（prefill）从小 batch decode 的位置起步，几百个 token
+                    后就撞上平屋顶。<strong>为什么点都在屋顶下面？</strong>一次前向计算不只是一个大矩阵乘法，还有注意力、归一化、旋转位置编码和很多小
+                    kernel；而且这个 bench 没用 torch.compile，否则其中一些会被合并。实线屋顶是这张卡做普通 bf16 矩阵乘法和普通复制能达到的速度；
+                    {roofs.sheet
+                        ? '规格书的屋顶假设频率全开，而功耗到顶的卡在大量数学下维持不住（见上面的 “The GPU” 一节）。'
+                        : '这张卡没有公开的规格书，所以没画规格书屋顶。'}
+                </Zh>
             </Why>
             <Takeaway>
                 The roofline tells you what kind of fix can help. A step on the slanted part gets faster only with fewer bytes: smaller weights (fp8,
                 int4), a smaller KV cache (fp8 KV, fewer KV heads), or more tokens sharing the bytes (bigger batches). A step on the flat part gets
                 faster only with less math or a faster GPU. Making a decode kernel compute faster does nothing while the step waits for memory.
+                <Zh>
+                    屋顶线告诉你哪类优化有用。落在斜坡上的步骤，只有减少字节才会变快：更小的权重（fp8、int4）、更小的 KV cache（fp8 KV、更少的 KV
+                    头），或者让更多 token 分摊这些字节（更大的 batch）。落在平顶上的步骤，只有减少数学或者换更快的 GPU
+                    才会变快。一步还在等显存的时候，把 decode 的 kernel 算得更快毫无用处。
+                </Zh>
             </Takeaway>
         </Section>
     );

@@ -1,6 +1,6 @@
 // The idea: GPU memory is a ledger. vLLM loads the weights, profiles a peak forward pass, and
 // turns everything left under gpu_memory_utilization into a pool of fixed-size KV blocks.
-import { Card, Counter, Legend, Section, Segmented, Takeaway, Why } from '../../components/ui.tsx';
+import { Card, Counter, Legend, Section, Segmented, Takeaway, Why, Zh } from '../../components/ui.tsx';
 import { useTipTarget } from '../../components/Tooltip.tsx';
 import { fmtBytes, fmtInt, fmtParams, GIB } from '../../lib/format.ts';
 import { DTYPES, GPUS, short, type Lab02Data } from './types.ts';
@@ -66,6 +66,7 @@ export function LedgerStep({ data, s, set }: { data: Lab02Data; s: LedgerState; 
             id="idea"
             step="Mental model"
             title="GPU memory is a ledger: pay for the weights, keep a margin, give the rest to the KV cache"
+            zh="显存是一本账：先付权重，再留余量，剩下的全给 KV cache"
             source="models"
             lead={
                 <>
@@ -73,6 +74,11 @@ export function LedgerStep({ data, s, set }: { data: Lab02Data; s: LedgerState; 
                     activation peak (<code>determine_available_memory()</code>). Then it cuts <b>all</b> the memory left under{' '}
                     <code>gpu_memory_utilization</code> into fixed-size KV blocks. Once the number of blocks is set, the scheduler has to fit
                     everything into those blocks (the preemption in Lab 03 is what happens when they run out).
+                    <Zh>
+                        vLLM 启动时做三件事。先加载权重；再用假数据跑一次最大规模的前向计算，量出激活值（计算的中间结果）的峰值（
+                        <code>determine_available_memory()</code>）；最后把 <code>gpu_memory_utilization</code> 限额内剩下的显存<b>全部</b>
+                        切成固定大小的 KV 块。块数一旦定下来，调度器就只能在这些块里安排一切（Lab 03 的抢占，就是块用完时发生的事）。
+                    </Zh>
                 </>
             }
         >
@@ -215,12 +221,20 @@ export function LedgerStep({ data, s, set }: { data: Lab02Data; s: LedgerState; 
                         It does not fit: the weights ({fmtBytes(L.weights)}) plus the margin ({fmtBytes(L.reserve)}) are already more than{' '}
                         {fmtBytes(L.budget)}. vLLM fails at startup because no memory is left for the KV cache. Use a bigger GPU, quantize the
                         weights, or split them across GPUs with tensor parallelism.
+                        <Zh>
+                            放不下：权重（{fmtBytes(L.weights)}）加上余量（{fmtBytes(L.reserve)}）已经超过 {fmtBytes(L.budget)}，没有显存留给 KV
+                            cache，vLLM 启动就会失败。可以换更大的 GPU、量化权重，或者用张量并行把权重拆到几张卡上。
+                        </Zh>
                     </p>
                 )}
                 {L.fits && L.tokens < L.m.ctx && (
                     <p className="note">
                         Note: with this setup the KV pool cannot hold one request of full length ({fmtInt(L.m.ctx)} tokens). vLLM checks this at
                         startup and fails, and suggests a smaller <code>--max-model-len</code> that fits.
+                        <Zh>
+                            注意：按这个配置，KV 池连一个满长度的请求（{fmtInt(L.m.ctx)} 个 token）都放不下。vLLM
+                            启动时会检查并报错，还会建议一个放得下的、更小的 <code>--max-model-len</code>。
+                        </Zh>
                     </p>
                 )}
             </Card>
@@ -229,6 +243,11 @@ export function LedgerStep({ data, s, set }: { data: Lab02Data; s: LedgerState; 
                 preemptions. So the default <code>gpu_memory_utilization</code> is 0.92 (1.0 with the extensible KV cache, see{' '}
                 <code>vllm/config/cache.py:216</code>), and vLLM <b>reserves all the blocks at startup</b> instead of asking for memory bit by bit:
                 asking CUDA for memory while serving is slow and can fail.
+                <Zh>
+                    <strong>为什么默认就把显存（几乎）用满？</strong>KV 块越多，能同时跑的请求越多（吞吐量高），抢占也越少。所以{' '}
+                    <code>gpu_memory_utilization</code> 默认是 0.92（用可扩展 KV cache 时是 1.0，见 <code>vllm/config/cache.py:216</code>），而且 vLLM{' '}
+                    <b>在启动时就占好所有的块</b>，不会边跑边申请：服务途中向 CUDA 要显存很慢，还可能失败。
+                </Zh>
                 {local && (
                     <>
                         {' '}
@@ -236,12 +255,21 @@ export function LedgerStep({ data, s, set }: { data: Lab02Data; s: LedgerState; 
                         16 GiB to {short(local.name)} and got <b>{fmtInt(local.vllmBlocksFor16GiB!)}</b> blocks. The formula above gives 16 GiB ÷{' '}
                         {fmtBytes(local.kvBytesPerToken * data.blockSize)} ={' '}
                         {fmtInt(Math.floor((16 * GIB) / (local.kvBytesPerToken * data.blockSize)))} blocks.
+                        <Zh>
+                            <strong>核对一下：</strong>探针让 vLLM 自己的规划函数给 {short(local.name)} 分 16 GiB，得到{' '}
+                            <b>{fmtInt(local.vllmBlocksFor16GiB!)}</b> 块；用上面的公式算，是{' '}
+                            {fmtInt(Math.floor((16 * GIB) / (local.kvBytesPerToken * data.blockSize)))} 块。
+                        </Zh>
                     </>
                 )}
             </Why>
             <Takeaway>
                 In one line: <b>KV pool = GPU memory × utilization − weights − activation peak</b>. Smaller weights (quantization, splitting across
                 GPUs) and lighter KV (GQA, fp8 KV) give a bigger pool, and a bigger pool lets more requests run at once.
+                <Zh>
+                    一句话：<b>KV 池 = 显存 × 利用率 − 权重 − 激活峰值</b>。权重更小（量化、拆到多张卡）、KV 更轻（GQA、fp8
+                    KV），池子就更大；池子更大，就能同时跑更多请求。
+                </Zh>
             </Takeaway>
         </Section>
     );

@@ -125,51 +125,73 @@ export function lastOwners(trace: Trace, upTo: number): Map<number, string> {
 
 const list = (ids: string[]) => ids.join(', ');
 
+/** One sentence of the account, in English and Chinese. */
+export interface Line {
+    en: string;
+    zh: string;
+}
+
 /** A plain-language account of why the scheduler did what it did in step i. */
-export function narrate(trace: Trace, i: number): string[] {
+export function narrate(trace: Trace, i: number): Line[] {
     const st = trace.steps[i];
     const c = trace.config;
-    const lines: string[] = [];
-    if (st.arrivals.length) lines.push(`New arrivals: ${list(st.arrivals)} join the waiting queue.`);
+    const lines: Line[] = [];
+    const say = (en: string, zh: string) => lines.push({ en, zh });
+    if (st.arrivals.length) say(`New arrivals: ${list(st.arrivals)} join the waiting queue.`, `新到的请求：${list(st.arrivals)} 进入 waiting 队列。`);
     if (!st.sched.length) {
-        lines.push('Nothing to run: the engine sits idle until the next request arrives.');
+        say('Nothing to run: the engine sits idle until the next request arrives.', '没有请求可跑：引擎空等下一个请求到来。');
         return lines;
     }
     const decodes = st.sched.filter((r) => r.kind === 'decode');
     const running = st.sched.filter((r) => r.kind !== 'decode' && !r.hit && r.start > 0);
-    if (decodes.length) lines.push(`① Running queue first: ${list(decodes.map((r) => r.id))} each decode 1 token (${decodes.length} in total).`);
+    if (decodes.length)
+        say(
+            `① Running queue first: ${list(decodes.map((r) => r.id))} each decode 1 token (${decodes.length} in total).`,
+            `① 先照顾 running 队列：${list(decodes.map((r) => r.id))} 各 decode 1 个 token（共 ${decodes.length} 个）。`,
+        );
     for (const r of running)
-        lines.push(
+        say(
             `① ${r.id} is running but has not finished its prompt: it reads the next ${r.tokens} tokens, starting at token ${r.start} (chunked prefill).`,
+            `① ${r.id} 已经在跑，但 prompt 还没读完：从第 ${r.start} 个 token 起，再读 ${r.tokens} 个（分块 prefill）。`,
         );
     if (st.preempted.length)
-        lines.push(
+        say(
             `⚠ Out of KV blocks: allocate_slots() failed, so the scheduler preempts ${list(st.preempted)}, the last request in the running queue. ` +
                 'Its blocks are freed and it goes back to waiting, to be recomputed later. No waiting request is admitted in this step.',
+            `⚠ KV 块不够了：allocate_slots() 失败，调度器抢占 running 队列末尾的 ${list(st.preempted)}。` +
+                '它的块被释放，人回到 waiting，以后再重算。这一步不再放新请求进来。',
         );
     const admitted = st.sched.filter((r) => r.kind !== 'decode' && (r.hit > 0 || r.start === 0));
     for (const r of admitted) {
-        const verb = r.kind === 'resume' ? 'resumes the preempted request' : 'admits the new request';
+        const resume = r.kind === 'resume';
+        const verb = resume ? 'resumes the preempted request' : 'admits the new request';
         const hit = r.hit ? `the prefix cache hits ${r.hit} tokens (${r.hit / c.blockSize} blocks reused as they are), so ` : '';
         const chunk = r.done ? 'the rest of its prompt in one go' : 'only part of it, because the budget ran out (chunked prefill)';
-        lines.push(`② From the waiting queue, the scheduler ${verb} ${r.id}: ${hit}it computes ${r.tokens} tokens in this step, ${chunk}.`);
+        const hitZh = r.hit ? `前缀缓存命中 ${r.hit} 个 token（直接复用 ${r.hit / c.blockSize} 个块），所以` : '';
+        const chunkZh = r.done ? '一口气把剩下的 prompt 读完' : '预算用完了，只读了一部分（分块 prefill）';
+        say(
+            `② From the waiting queue, the scheduler ${verb} ${r.id}: ${hit}it computes ${r.tokens} tokens in this step, ${chunk}.`,
+            `② 从 waiting 队列${resume ? '恢复被抢占的请求' : '接纳新请求'} ${r.id}：${hitZh}这一步计算 ${r.tokens} 个 token，${chunkZh}。`,
+        );
     }
     const left = c.budget - st.used;
     if (st.waiting.length && !st.preempted.length) {
-        const why =
+        const [why, whyZh] =
             left === 0
-                ? 'the token budget is used up'
+                ? ['the token budget is used up', 'token 预算用完了']
                 : st.running.length >= c.maxSeqs
-                  ? `the running queue is full (max_num_seqs=${c.maxSeqs})`
-                  : 'there are not enough KV blocks (allocate_slots() returned None)';
-        lines.push(`③ ${list(st.waiting)} keep waiting: ${why}.`);
+                  ? [`the running queue is full (max_num_seqs=${c.maxSeqs})`, `running 队列满了（max_num_seqs=${c.maxSeqs}）`]
+                  : ['there are not enough KV blocks (allocate_slots() returned None)', 'KV 块不够（allocate_slots() 返回 None）'];
+        say(`③ ${list(st.waiting)} keep waiting: ${why}.`, `③ ${list(st.waiting)} 继续等：${whyZh}。`);
     }
-    lines.push(
+    say(
         `This step computes ${st.used} / ${c.budget} tokens${left > 0 ? `; ${left} tokens of budget go unused` : '; the budget is used exactly'}.`,
+        `这一步计算了 ${st.used} / ${c.budget} 个 token${left > 0 ? `，还有 ${left} 个预算没用上` : '，预算刚好用完'}。`,
     );
     if (st.finished.length)
-        lines.push(
+        say(
             `✓ ${list(st.finished)} finished and released their KV blocks (blocks with a hash stay in the free queue, ready to be reused or evicted).`,
+            `✓ ${list(st.finished)} 完成，释放了 KV 块（带哈希的块留在空闲队列里，等着被复用或淘汰）。`,
         );
     return lines;
 }

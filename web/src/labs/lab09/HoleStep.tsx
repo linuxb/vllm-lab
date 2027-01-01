@@ -1,6 +1,6 @@
 // One missing block: everything behind it is still in memory, but the lookup never gets there.
 import { BarChart } from '../../components/BarChart.tsx';
-import { Card, Legend, Section, Takeaway } from '../../components/ui.tsx';
+import { Card, Legend, Section, Takeaway, Zh } from '../../components/ui.tsx';
 import { fmtInt } from '../../lib/format.ts';
 import { Predict } from './Predict.tsx';
 import { BLOCK, type HoleData } from './types.ts';
@@ -12,18 +12,26 @@ export function HoleStep({ data }: { data: HoleData }) {
             id="hole"
             step="5 Hole"
             title="One missing block in the middle"
+            zh="中间缺了一块"
             source="hole"
             lead={
                 <>
                     A {data.promptBlocks}-block prompt is cached. The probe removes exactly one block with <code>evict_blocks()</code> and sends the
                     same prompt again. vLLM's own eviction goes from the back of a prompt, so it rarely leaves such a hole. A cache outside the GPU
                     (CPU, disk, another machine) that drops blocks on its own can.
+                    <Zh>
+                        先缓存一段 {data.promptBlocks} 块的 prompt，探针用 <code>evict_blocks()</code> 恰好拿掉一块，再发一次同样的 prompt。vLLM
+                        自己的淘汰是从 prompt 的尾部开始的，很少留下这种洞；但 GPU 之外的缓存（CPU、磁盘、另一台机器）如果自行丢块，就可能出现。
+                    </Zh>
                 </>
             }
         >
             <Predict
                 question={
-                    <>99 of {data.promptBlocks} blocks are still there. How many tokens hit if the missing one is block 1? And if it is block 99?</>
+                    <>
+                        99 of {data.promptBlocks} blocks are still there. How many tokens hit if the missing one is block 1? And if it is block 99?
+                        <Zh>{data.promptBlocks} 块里还有 99 块在。如果缺的是 1 号块，能命中多少 token？如果缺的是 99 号块呢？</Zh>
+                    </>
                 }
             >
                 <Card
@@ -62,6 +70,7 @@ export function HoleStep({ data }: { data: HoleData }) {
             <Takeaway>
                 The number of cached blocks says little by itself; what counts is the unbroken run from block 0. If a cache must drop one block of a
                 prompt, which one should it drop?
+                <Zh>缓存了多少块，本身说明不了什么；真正算数的是从 0 号块开始、不间断的那一段。如果缓存必须丢掉一个 prompt 的某一块，该丢哪一块？</Zh>
             </Takeaway>
         </Section>
     );

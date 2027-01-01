@@ -1,10 +1,10 @@
 // Step through a real scheduler trace: what schedule() decided, why, which line of the
 // algorithm did it, and what the token budget, the requests and the KV block pool look like.
 import { useState } from 'react';
-import { BlockPool, BudgetBar, FreeQueue, TokenBars, TraceGantt } from '../../components/sched.tsx';
-import { Card, Counter, Legend, Section, Segmented } from '../../components/ui.tsx';
+import { BlockPool, BudgetBar, FreeQueue, StepLog, TokenBars, TraceGantt } from '../../components/sched.tsx';
+import { Card, Counter, Legend, Section, Segmented, Zh } from '../../components/ui.tsx';
 import { useRafLoop } from '../../lib/anim.ts';
-import { KIND, narrate, replay, reqColor, type Trace } from '../../lib/trace.ts';
+import { KIND, replay, reqColor, type Trace } from '../../lib/trace.ts';
 import { SCENARIOS, type Lab03Data, type ScenarioId } from './types.ts';
 
 // The core of Scheduler.schedule(), stripped of encoders, spec decode, LoRA and KV connectors.
@@ -85,17 +85,23 @@ export function PlayerStep({ data }: { data: Lab03Data }) {
             id="player"
             step="1 Replay"
             title="Every step of the real Scheduler"
+            zh="真实调度器的每一步"
             source={sc}
             lead={
                 <>
                     Every cell below comes from vLLM's own <code>Scheduler.schedule()</code>: the probe feeds it requests, pretends the GPU ran, calls{' '}
                     <code>update_from_output()</code>, and records each decision, step by step. Pick a scenario, then press Play or click a step
                     number.
+                    <Zh>
+                        下面每一格都来自 vLLM 自己的 <code>Scheduler.schedule()</code>：探针喂给它请求，假装 GPU 跑完了，再调用{' '}
+                        <code>update_from_output()</code>，把每个决定一步步记下来。先选一个场景，再按 Play，或者点击步数。
+                    </Zh>
                 </>
             }
         >
             <Card
                 title={meta.title}
+                zh={meta.titleZh}
                 tools={
                     <Segmented
                         label="Scenario"
@@ -107,6 +113,11 @@ export function PlayerStep({ data }: { data: Lab03Data }) {
             >
                 <p className="sub">
                     {meta.what} <b>What to watch:</b> {meta.watch}
+                    <Zh>
+                        {meta.whatZh}
+                        <b>看点：</b>
+                        {meta.watchZh}
+                    </Zh>
                 </p>
                 <div className="chips-row">
                     <span className="chip">max_num_batched_tokens = {trace.config.budget}</span>
@@ -156,16 +167,10 @@ export function PlayerStep({ data }: { data: Lab03Data }) {
             </Card>
 
             <div className="grid2">
-                <Card title={`Step ${st.step}: why the scheduler did this`}>
-                    <ol className="steplog">
-                        {narrate(trace, i).map((l, k) => (
-                            <li key={k} className="pop">
-                                {l}
-                            </li>
-                        ))}
-                    </ol>
+                <Card title={`Step ${st.step}: why the scheduler did this`} zh="调度器为什么这样做">
+                    <StepLog trace={trace} stepIndex={i} />
                 </Card>
-                <Card title="Which lines of schedule() made the call">
+                <Card title="Which lines of schedule() made the call" zh="是 schedule() 的哪几行做的决定">
                     <pre className="code">
                         {CODE.map((l, k) => (
                             <div key={k} className={l.id && on.has(l.id) ? 'hl' : undefined}>
@@ -177,6 +182,7 @@ export function PlayerStep({ data }: { data: Lab03Data }) {
                     <p className="note">
                         Simplified: the branches for multimodal encoders, speculative decoding, LoRA and KV connectors are left out. The real code is
                         in vllm/v1/core/sched/scheduler.py.
+                        <Zh>这是简化版：省略了多模态编码器、投机解码、LoRA 和 KV connector 的分支。真实代码在 vllm/v1/core/sched/scheduler.py。</Zh>
                     </p>
                 </Card>
             </div>
@@ -204,6 +210,10 @@ export function PlayerStep({ data }: { data: Lab03Data }) {
                 <p className="note">
                     Each bar holds all the tokens of one request (prompt + max_tokens; the dashed line marks the end of the prompt). Striped = prefix
                     cache hit, light = computed in earlier steps, dark = computed in this step.
+                    <Zh>
+                        每条横条是一个请求的全部 token（prompt + max_tokens，虚线是 prompt 的结尾）。条纹 = 前缀缓存命中，浅色 =
+                        之前的步骤算好的，深色 = 这一步算的。
+                    </Zh>
                 </p>
             </Card>
 
@@ -221,6 +231,12 @@ export function PlayerStep({ data }: { data: Lab03Data }) {
                     is kept, and a hit takes it back out of the free queue with <code>touch()</code>. When <code>free_blocks()</code> releases blocks,
                     the ones without a hash go to the front of the queue (reused first) and the ones with a hash go to the back (LRU). New blocks come
                     from the front, and their old hash is dropped (<code>_maybe_evict_cached_block</code>). Block 0 is the null block.
+                    <Zh>
+                        颜色 = 块属于哪个请求；×N = ref_cnt（N 个请求共用）；虚线浅色的 “cached” = 没人在用，但哈希还留着，一旦命中，
+                        <code>touch()</code> 会把它从空闲队列里拿回来。<code>free_blocks()</code>{' '}
+                        还块时，没有哈希的排到队首（先被重用），有哈希的排到队尾（LRU）。新块从队首拿，原来的哈希随之丢掉（
+                        <code>_maybe_evict_cached_block</code>）。0 号块是占位的空块。
+                    </Zh>
                 </p>
             </Card>
         </Section>

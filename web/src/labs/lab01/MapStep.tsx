@@ -1,6 +1,6 @@
 // The idea: one request's trip through vLLM's three processes. Play it, or click any box.
 import { useId, useState } from 'react';
-import { Card, Section, Takeaway } from '../../components/ui.tsx';
+import { Card, Section, Takeaway, Zh } from '../../components/ui.tsx';
 import { useRafLoop } from '../../lib/anim.ts';
 
 type Lane = 0 | 1 | 2;
@@ -11,7 +11,9 @@ interface Node {
     title: string;
     sub: string;
     what: string;
+    zh: string;
     like: string;
+    likeZh: string;
     src: string;
 }
 
@@ -31,6 +33,8 @@ const NODES: Node[] = [
         sub: '/v1/chat/completions',
         what: 'The OpenAI-compatible API server gets the request: some text plus sampling settings (temperature, max_tokens…). It calls AsyncLLM.generate() and gets back an async generator, which yields every time a new token is ready.',
         like: 'A customer orders at the front desk.',
+        zh: '兼容 OpenAI 的 API server 收到请求：一段文字，加上采样设置（temperature、max_tokens 等）。它调用 AsyncLLM.generate()，拿到一个异步生成器，每当有新 token 就会产出一次。',
+        likeZh: '顾客在前台点单。',
         src: 'vllm/v1/engine/async_llm.py:740 generate()',
     },
     {
@@ -41,6 +45,8 @@ const NODES: Node[] = [
         sub: 'text → token ids',
         what: 'Chat messages are first wrapped by the chat template into one string, then the tokenizer cuts that string into token ids. The model only understands numbers, not text. Section 1 below shows a real tokenization.',
         like: 'The waiter turns “one fried rice, please” into the kitchen’s menu number.',
+        zh: '聊天消息先套上 chat template，拼成一整段文字，再由分词器切成 token id。模型只认数字，不认文字。下面第 1 节有一次真实的分词。',
+        likeZh: '服务员把“来一份炒饭”换成厨房用的菜品编号。',
         src: 'vllm/renderers/ · vllm/tokenizers/',
     },
     {
@@ -51,6 +57,8 @@ const NODES: Node[] = [
         sub: 'builds an EngineCoreRequest',
         what: 'Checks the parameters, fills in defaults such as max_tokens, and packs everything into an EngineCoreRequest (prompt_token_ids + sampling_params + arrival_time…). It is sent over ZMQ to EngineCore, which runs in another process. Separate processes keep the Python work for HTTP and tokenizing from slowing down the GPU loop.',
         like: 'The order slip goes through the kitchen window.',
+        zh: '检查参数，补上 max_tokens 这类默认值，再把所有东西打包成 EngineCoreRequest（prompt_token_ids + sampling_params + arrival_time 等），通过 ZMQ（进程之间传消息的工具）发给另一个进程里的 EngineCore。分成两个进程，HTTP 和分词的 Python 工作就不会拖慢 GPU 循环。',
+        likeZh: '点菜单从传菜口递进厨房。',
         src: 'vllm/v1/engine/input_processor.py:382 process_inputs()',
     },
     {
@@ -61,6 +69,8 @@ const NODES: Node[] = [
         sub: 'add_request → waiting',
         what: 'On every turn of its busy loop, EngineCore first takes in new requests. Each one becomes a Request object in the scheduler’s waiting queue, and its block hashes (one per 16 tokens, used by prefix caching) are computed right away.',
         like: 'The slip is pinned on the kitchen’s to-do rail.',
+        zh: 'EngineCore 每转一圈，都先收下新请求。每个请求变成一个 Request 对象，进入调度器的 waiting 队列，并马上算好块哈希（每 16 个 token 一个，给前缀缓存用）。',
+        likeZh: '点菜单钉到厨房的待办栏上。',
         src: 'vllm/v1/engine/core.py:1730 run_busy_loop()',
     },
     {
@@ -71,6 +81,8 @@ const NODES: Node[] = [
         sub: 'who runs now, how many tokens',
         what: 'The heart of the system. Within the token budget (max_num_batched_tokens) and the free KV blocks, it decides which requests run in this forward pass and how many tokens each gets. Running requests (decode) go first, then new ones (prefill). A prompt that does not fit is cut into chunks, and if blocks run out, a request is preempted. Lab 03 is all about it.',
         like: 'The head chef looks at the stove and the prep shelves: which dishes go into this wok, and how much of each.',
+        zh: '整个系统的心脏。在 token 预算（max_num_batched_tokens）和空闲 KV 块的限制内，决定这次前向计算跑哪些请求、每个分多少 token。正在跑的请求（decode）优先，然后才是新请求（prefill）。放不下的 prompt 会切成小块；KV 块不够时，会有请求被抢占。Lab 03 专门讲它。',
+        likeZh: '主厨看看灶台和备菜架：这一锅炒哪几道菜，每道放多少。',
         src: 'vllm/v1/core/sched/scheduler.py:698',
     },
     {
@@ -81,6 +93,8 @@ const NODES: Node[] = [
         sub: 'the book of KV blocks',
         what: 'The KV cache on the GPU is cut into fixed-size blocks (16 tokens by default). This part only keeps the books: which request uses which blocks, which blocks other requests can reuse (prefix cache), and in which order free blocks get evicted. The data itself lives in GPU memory.',
         like: 'The sign-up sheet for the prep shelves: whose shelf is whose, and which ones can be shared.',
+        zh: 'GPU 上的 KV cache 被切成固定大小的块（默认 16 个 token 一块）。这个部件只管记账：哪个请求用了哪些块，哪些块可以给别人复用（前缀缓存），空闲块按什么顺序淘汰。数据本身放在 GPU 显存里。',
+        likeZh: '备菜架的登记表：哪一格是谁的，哪几格可以共用。',
         src: 'vllm/v1/core/kv_cache_manager.py:379 allocate_slots()',
     },
     {
@@ -91,6 +105,8 @@ const NODES: Node[] = [
         sub: 'builds the batch + attention data',
         what: 'Turns the scheduler output into tensors the GPU can use directly: the tokens of all requests go into one flat batch, plus the position of every token and the block table of every request (which blocks hold its KV). When it can, it replays a recorded CUDA graph to skip the cost of launching kernels.',
         like: 'Tipping all the ingredients of this round into the wok at once.',
+        zh: '把调度结果变成 GPU 能直接用的张量：所有请求的 token 排成一个扁平的 batch，再带上每个 token 的位置和每个请求的块表（KV 存在哪些块里）。条件允许时，它会重放录好的 CUDA graph，省掉逐个启动 kernel 的开销。',
+        likeZh: '把这一轮的食材一次倒进锅里。',
         src: 'vllm/v1/worker/gpu_model_runner.py:3906 execute_model()',
     },
     {
@@ -101,6 +117,8 @@ const NODES: Node[] = [
         sub: 'weights + KV cache live in HBM',
         what: 'One forward pass runs through every layer. Each attention layer writes the K and V of the new tokens into their blocks, then reads back the KV of all earlier tokens of the request. Prefill has many tokens, so its time goes into compute. Decode has 1 token per request, so its time goes into reading the weights and the KV from GPU memory (Lab 02).',
         like: 'High-heat stir-fry: several dishes cooked in one wok.',
+        zh: '一次前向计算会走完所有层。每个注意力层先把新 token 的 K 和 V 写进对应的块，再读回这个请求之前所有 token 的 KV。prefill 的 token 多，时间花在计算上；decode 每个请求只有 1 个 token，时间花在从显存读权重和 KV 上（Lab 02）。',
+        likeZh: '大火爆炒：几道菜在同一口锅里一起做。',
         src: 'vllm/model_executor/models/ · vllm/v1/attention/',
     },
     {
@@ -111,6 +129,8 @@ const NODES: Node[] = [
         sub: 'logits → next token',
         what: 'Looks only at the logits of the last position of each request that has caught up, and samples 1 new token id using temperature, top-p and so on. A request that is still reading its prompt (a middle chunk of a chunked prefill) gets no token in this step.',
         like: 'Plating the dish, one bite at a time.',
+        zh: '只看每个“已经追上进度”的请求最后一个位置的 logits（每个候选 token 的分数），按 temperature、top-p 等设置采样出 1 个新 token id。还在读 prompt 的请求（分块 prefill 的中间块）这一步不产出 token。',
+        likeZh: '一口一口地装盘。',
         src: 'vllm/v1/sample/sampler.py:78',
     },
     {
@@ -121,6 +141,8 @@ const NODES: Node[] = [
         sub: 'bookkeeping, checks for finish',
         what: 'Appends the new token to the request (num_tokens + 1) and checks for EOS or max_tokens. Finished requests free their KV blocks. Then it goes back to schedule() for the next step: the life of a request is this loop, turn after turn.',
         like: 'The head chef crosses off finished orders and plans the next wok.',
+        zh: '把新 token 接到请求后面（num_tokens + 1），检查有没有遇到 EOS 或达到 max_tokens。完成的请求释放 KV 块。然后回到 schedule() 开始下一步：请求的一生，就是这个循环一圈又一圈。',
+        likeZh: '主厨划掉做完的单子，再计划下一锅。',
         src: 'vllm/v1/core/sched/scheduler.py:2252',
     },
     {
@@ -131,6 +153,8 @@ const NODES: Node[] = [
         sub: 'detokenizes bit by bit',
         what: 'New token ids travel back over ZMQ to the API process and are turned back into text bit by bit (some characters need several tokens to be complete). It checks stop strings, computes stats such as TTFT and TPOT, and puts the result in the output queue of the request.',
         like: 'The waiter tells the customer what the dish is.',
+        zh: '新 token id 通过 ZMQ 回到 API 进程，一点点还原成文字（有些字要好几个 token 才能拼完整）。它还会检查停止词，统计 TTFT、TPOT 等指标，再把结果放进这个请求的输出队列。',
+        likeZh: '服务员告诉顾客，这道菜是什么。',
         src: 'vllm/v1/engine/output_processor.py:728 process_outputs()',
     },
     {
@@ -141,6 +165,8 @@ const NODES: Node[] = [
         sub: 'SSE: one chunk per token',
         what: 'The async generator from generate() hands each RequestOutput back to the API server, which pushes it to the client as a Server-Sent Event. The time until the first chunk is TTFT; the gap between later chunks is TPOT.',
         like: 'The dishes reach the table one by one.',
+        zh: 'generate() 的异步生成器把每个 RequestOutput 交回 API server，由它以 Server-Sent Event（服务器持续推送）的方式发给客户端。等到第一块的时间是 TTFT，后面每块之间的间隔是 TPOT。',
+        likeZh: '菜一道一道端上桌。',
         src: 'vllm/entrypoints/openai/',
     },
 ];
@@ -275,12 +301,18 @@ export function MapStep() {
             id="idea"
             step="Mental model"
             title="One map: the trip of a request through three processes"
+            zh="一张地图：请求穿过三个进程的旅程"
             lead={
                 <>
                     Online serving in vLLM has at least three roles: the <b>API server process</b> (takes requests, makes tokens, turns tokens back
                     into text), the <b>EngineCore process</b> (a busy loop that schedules and keeps the books), and the <b>GPU worker</b> (actually
                     runs the model). They pass messages over ZMQ. Press Play to watch one request make the whole trip, or hover, focus or click any
                     box to see what it does and which arrows connect it.
+                    <Zh>
+                        vLLM 的在线服务至少有三个角色：<b>API server 进程</b>（收请求、把文字变成 token、再把 token 变回文字）、<b>EngineCore 进程</b>
+                        （一个不停转的循环，负责调度和记账），以及 <b>GPU worker</b>（真正运行模型）。它们之间用 ZMQ 传消息。按 Play
+                        看一个请求走完全程；也可以悬停、聚焦或点击任意方框，看它做什么、和谁相连。
+                    </Zh>
                 </>
             }
         >
@@ -379,10 +411,14 @@ export function MapStep() {
                 {playing && <p className="caption pop">{CAPTIONS[PATH[k]]}</p>}
                 <div className="detail pop" key={node.id}>
                     <h3 className={CODE_TITLE.has(node.id) ? 'mono' : undefined}>{node.title}</h3>
-                    <p>{node.what}</p>
+                    <p>
+                        {node.what}
+                        <Zh>{node.zh}</Zh>
+                    </p>
                     <p className="sub">
                         <b>Think of it as: </b>
                         {node.like}
+                        <Zh>可以把它想成：{node.likeZh}</Zh>
                     </p>
                     <p className="note">
                         Source: <code>{node.src}</code>
@@ -397,6 +433,10 @@ export function MapStep() {
                 </b>
                 . schedule() → update_from_output() is a loop: to generate N tokens, a request is scheduled at least N times (plus a few more prefill
                 steps for a long prompt).
+                <Zh>
+                    记住这条主线：<b>文字 → token id → waiting 队列 → 每一步由 schedule() 挑中 → 一次前向计算产出 1 个 token → 变回文字流式输出</b>
+                    。schedule() → update_from_output() 是一个循环：要生成 N 个 token，请求至少被调度 N 次（长 prompt 还要多几步 prefill）。
+                </Zh>
             </Takeaway>
         </Section>
     );

@@ -3,9 +3,11 @@
 //   BudgetBar   one step's token budget, split by request
 //   TokenBars   each request's tokens: cached hit, computed, this step, still to go
 //   BlockPool   the KV block pool after schedule(): owner, ref_cnt, cached-but-free, the eviction order
+//   StepLog     why the scheduler did it, in words (English and Chinese)
 import { useId } from 'react';
-import { KIND, lastOwners, reqColor, type ReqState, type Trace, type TraceStep } from '../lib/trace.ts';
+import { KIND, lastOwners, narrate, reqColor, type ReqState, type Trace, type TraceStep } from '../lib/trace.ts';
 import { useTipTarget } from './Tooltip.tsx';
+import { Zh } from './ui.tsx';
 
 function Hatch({ id, color = 'var(--axis)' }: { id: string; color?: string }) {
     return (
@@ -385,5 +387,19 @@ export function FreeQueue({ trace, stepIndex, which = 'pool' }: { trace: Trace; 
                 );
             })}
         </div>
+    );
+}
+
+/** Why the scheduler did what it did in this step, line by line. */
+export function StepLog({ trace, stepIndex }: { trace: Trace; stepIndex: number }) {
+    return (
+        <ol className="steplog">
+            {narrate(trace, stepIndex).map((l, k) => (
+                <li key={`${stepIndex}-${k}`} className="pop">
+                    {l.en}
+                    <Zh>{l.zh}</Zh>
+                </li>
+            ))}
+        </ol>
     );
 }

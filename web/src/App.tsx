@@ -1,6 +1,7 @@
 // Two routes: "/" lists the labs, "/lab/NN" shows one lab's interactive page.
 import { Suspense } from 'react';
 import { TopBar } from './components/TopBar.tsx';
+import { Zh } from './components/ui.tsx';
 import { TooltipProvider } from './components/Tooltip.tsx';
 import { IndexPage } from './IndexPage.tsx';
 import { LAB_PAGES } from './labs/registry.ts';
@@ -30,7 +31,7 @@ function Route() {
             <main>
                 <h1>Not found</h1>
                 <p className="lead">
-                    No page at <code>{path}</code>.
+                    No page at <code>{path}</code>.<Zh>这个地址没有页面。</Zh>
                 </p>
             </main>
         </>

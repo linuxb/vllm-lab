@@ -1,4 +1,5 @@
 import { TopBar } from './components/TopBar.tsx';
+import { Zh } from './components/ui.tsx';
 import { LAB_PAGES } from './labs/registry.ts';
 import { useLabs, useSource } from './lib/api.ts';
 import { PARTS, WHERE } from './roadmap.ts';
@@ -31,6 +32,11 @@ export function IndexPage() {
                     Visual labs for learning vLLM. First build a mental model, then dig into the scheduler and the KV cache, and finally find good
                     places to contribute upstream. The data on every page comes from real vLLM code: a probe drives the vLLM source one folder up
                     (scheduler, KV cache manager, tokenizer, config) without loading weights or needing a GPU, so it runs on a Mac.
+                    <Zh>
+                        学习 vLLM 的可视化 Lab。先建立心智模型，再深入调度器和 KV cache，最后找到适合给上游贡献的地方。每一页的数据都来自真实的 vLLM
+                        代码：探针驱动上一级目录里的 vLLM 源码（调度器、KV cache 管理器、分词器、配置），不加载权重，也不需要 GPU，所以在 Mac
+                        上就能跑。
+                    </Zh>
                 </p>
                 <div className="pathstrip" aria-label="The main path of a request">
                     {PATH.map((p, i) => (
@@ -41,11 +47,22 @@ export function IndexPage() {
                         </div>
                     ))}
                 </div>
-                {error && <p className="muted">Could not load the list of labs: {error}</p>}
+                {error && (
+                    <p className="muted">
+                        Could not load the list of labs: {error}
+                        <Zh>读不到 Lab 列表。</Zh>
+                    </p>
+                )}
                 {PARTS.map((part) => (
                     <section key={part.title} className="part">
-                        <h2>{part.title}</h2>
-                        <p className="sub">{part.goal}</p>
+                        <h2>
+                            {part.title}
+                            <Zh>{part.titleZh}</Zh>
+                        </h2>
+                        <p className="sub">
+                            {part.goal}
+                            <Zh>{part.goalZh}</Zh>
+                        </p>
                         <div className="labgrid">
                             {part.labs.map((lab) => {
                                 const l = live.get(lab.id);
@@ -55,8 +72,14 @@ export function IndexPage() {
                                         <div className="num">
                                             Lab {lab.id} · <span className={`where ${lab.where}`}>{WHERE[lab.where]}</span>
                                         </div>
-                                        <h3>{lab.title}</h3>
-                                        <p className="sub">{lab.blurb}</p>
+                                        <h3>
+                                            {lab.title}
+                                            <Zh>{lab.titleZh}</Zh>
+                                        </h3>
+                                        <p className="sub">
+                                            {lab.blurb}
+                                            <Zh>{lab.blurbZh}</Zh>
+                                        </p>
                                         <div className="row">
                                             {ready ? (
                                                 <a className="btn" href={`/lab/${lab.id}`}>
@@ -82,29 +105,47 @@ export function IndexPage() {
                     </section>
                 ))}
                 <section id="compute" className="part">
-                    <h2>Compute plan</h2>
+                    <h2>
+                        Compute plan<Zh>算力计划</Zh>
+                    </h2>
                     <div className="grid2">
                         <div className="card">
-                            <h3>Now: this M2 Max is enough</h3>
+                            <h3>
+                                Now: this M2 Max is enough<Zh>现在：这台 M2 Max 就够了</Zh>
+                            </h3>
                             <p className="sub">
                                 Parts 1, 3 and 4 are about scheduling and bookkeeping: plain Python logic that always does the same thing for the same
                                 input. Running the real code on a CPU is even easier to watch than on a GPU (one step takes a few milliseconds, and
                                 you can set breakpoints anywhere). Labs 01–03 all run on this machine.
+                                <Zh>
+                                    第 1、3、4 部分讲的是调度和记账：都是普通的 Python 逻辑，同样的输入永远得到同样的结果。在 CPU
+                                    上跑真实代码，甚至比在 GPU 上更容易观察（一步只要几毫秒，断点想打在哪里都行）。Lab 01–03 都在这台机器上运行。
+                                </Zh>
                             </p>
                         </div>
                         <div className="card">
-                            <h3>For Part 2: get a machine with one GPU</h3>
+                            <h3>
+                                For Part 2: get a machine with one GPU<Zh>第 2 部分：需要一台单 GPU 的机器</Zh>
+                            </h3>
                             <p className="sub">
                                 Real TTFT, TPOT and throughput numbers, CUDA graphs and FlashAttention can only be measured on an NVIDIA GPU.{' '}
                                 <b>One L4 24GB (or A10G 24GB)</b> is enough to run models from Qwen3-0.6B up to 8B, run <code>vllm bench serve</code>{' '}
                                 and profile. To see the turning points of H100-class bandwidth and compute, or an fp8 KV cache, rent 1×H100 by the
                                 hour. Multi-GPU work (TP/PP, splitting prefill and decode) comes last; ask for it when you get there.
+                                <Zh>
+                                    真实的 TTFT、TPOT 和吞吐量，以及 CUDA graph 和 FlashAttention，只能在 NVIDIA GPU 上测。
+                                    <b>一张 L4 24GB（或 A10G 24GB）</b>就够跑从 Qwen3-0.6B 到 8B 的模型、运行 <code>vllm bench serve</code>{' '}
+                                    和做性能分析。想看 H100 级别带宽和算力的拐点，或者 fp8 KV cache，可以按小时租 1×H100。多 GPU 的内容（TP/PP、拆分
+                                    prefill 和 decode）放到最后，到时候再说。
+                                </Zh>
                             </p>
                         </div>
                     </div>
                 </section>
                 <section id="start" className="part">
-                    <h2>How to use</h2>
+                    <h2>
+                        How to use<Zh>怎么用</Zh>
+                    </h2>
                     <pre className="code">
                         {[
                             './lab env        # check the vLLM checkout, .venv, HF cache, node',
