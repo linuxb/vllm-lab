@@ -10,6 +10,9 @@ A Lab is **mastered** when every question in its set gets an answer that is logi
 boundary conditions, without reciting API names or line numbers. The questions are the acceptance test; the probe and the cards are the
 material for passing it.
 
+A core Lab (09, 07, 05, 06, 10A) has a second outcome: one **architecture decision** argued from the same evidence. The two are judged
+separately. Passing the questions does not approve the decision, and a weak decision does not reopen a question.
+
 ## Four dimensions
 
 Each Lab has 4–6 questions covering all four dimensions. "What is X" questions are not allowed.
@@ -52,14 +55,39 @@ Every round is an interrogation, not a quiz. The assistant runs it the same way 
    the boundary where it breaks.
 4. **Close against the checkpoints.** A question passes only when every checkpoint was reached by the learner's own reasoning. A
    checkpoint the assistant had to supply does not count: it is explained after the question closes, and the question stays open.
-5. **Report the result.** Each round ends with the IDs of passed and open questions. Open questions come first in the next round; a Lab
-   is mastered when it has no open questions and has passed a cumulative round.
+5. **Report the result.** Each round ends with the IDs of passed and open questions, and why the open ones failed. Open questions come
+   first in the next round; a Lab is mastered when it has no open questions and has passed a cumulative round.
+
+"Review Lab NN" (「验收 Lab NN」) starts the full interview at its first question, or continues one that was interrupted.
+The learner does not have to mention the decision or prepare a draft. Before asking, the assistant reads the Lab's questions, its latest run and its README.
+
+## Architecture decision
+
+In the full interview of a core Lab, the transfer question from outside the bank is the decision below, set in a concrete synthetic
+workload with a quality bar, a latency target and a cost limit. It replaces that question; it adds no question and no review round.
+
+| Lab | Decision | Evidence from the Lab |
+| --- | --- | --- |
+| 09 | Routing affinity: when is the replica that holds the prefix worth its queue, and when is the least busy one better? | hits, evictions, shared blocks, recomputed tokens |
+| 07 | Mixed load: which work may share GPUs with interactive requests, and when to wait, preempt, reject or fall back to an API? | queue, preemptions, recomputed tokens, rejects, wait limit |
+| 05 | Capacity: how many GPUs does a given load need within its latency target? | TTFT, TPOT, turning point, goodput |
+| 06 | Tune or buy: is a better scheduler setting enough, or is another GPU needed? | schedule time, GPU gaps, goodput |
+| 10A | Move or recompute: when does offloading or transferring KV beat computing it again? | bytes moved, effective bandwidth, restore time, recompute time |
+
+1. **The learner decides first.** They compare the options, name the evidence and the cost, and say what would reverse the choice. The
+   assistant attacks it as in the interview: a cheaper option, a different load, a number that is only simulated.
+2. **The assistant writes the record.** In the same conversation, right after the list of passed and open questions, it shows the full
+   decision record marked **draft**, in the form [report.md](report.md#decision-record) defines. It does so even when questions stay open, the
+   interview stops early or evidence is missing: the gaps are marked *to be measured*, never filled with a guess.
+3. **The learner approves it.** Until then the record stays in the conversation. Once approved, it goes into the Lab's README as its one
+   `Architecture decision` section, replacing the earlier version and any text that repeats it. The draft uses the language of the
+   conversation; the README keeps simple English, with the same content.
 
 ## Review rounds
 
 | Round | Length | What is asked |
 | --- | --- | --- |
-| Full interview | 60–90 min | Every question of the Lab, then one transfer question not in the bank, built by combining two passed questions or moving one to a new setting |
+| Full interview | 60–90 min | Every question of the Lab, then one transfer question not in the bank: the architecture decision for a core Lab; for the others, two passed questions combined or one moved to a new setting |
 | Retrieval | 10–15 min | 2–3 questions: open ones first, then the ones least recently asked, mixing dimensions. Same protocol, shorter digging |
 | Mixed | 10–15 min | One question from an earlier Lab put next to the Lab in progress: how do the two mechanisms interact or conflict? |
 | Cumulative | 30 min | One new transfer question per mastered Lab, not in the bank, so the answer cannot be remembered, only rebuilt |

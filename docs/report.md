@@ -1,8 +1,8 @@
 # Turning a run into a report
 
 One run should serve two readers. A **contributor** needs a minimal case that anyone can repeat. An **architect** needs a number, its unit and the
-conditions under which it holds. This page defines the record every run keeps, the report template, the meaning of each metric, and which chapter of
-the inference platform design (chapters 01–20) each lab feeds.
+conditions under which it holds. This page defines the record every run keeps, the report template, the decision record, the meaning of each metric,
+and which chapter of the inference platform design (chapters 01–20) each lab feeds.
 
 Two rules hold everywhere. Use public or synthetic inputs only. If a field has no data, write **to be measured** and say what that blocks; do not run
 an experiment only to fill a cell.
@@ -61,6 +61,29 @@ Stops being true when: ...
 ```
 
 [Lab 04](../labs/lab04_roofline/README.md#production-scale-reading) is a filled-in example.
+
+## Decision record
+
+Each core Lab (09, 07, 05, 06, 10A) turns its evidence into one architecture decision. [mastery.md](mastery.md#architecture-decision) lists the
+decisions and how a draft gets approved; only an approved record goes into the Lab's README. Quote the numbers from Result and Production-scale
+reading instead of describing the experiment again.
+
+```markdown
+## Architecture decision
+Decision:       one sentence: what to do, for which load
+Goal, limits:   the business goal; quality bar, latency target, cost limit (synthetic)
+Options:        baseline (what happens if nothing changes) · best alternative · others
+Evidence:       <run id> · metric and value · label (one line each)
+Recommendation: the choice and why it beats the best alternative
+Cost, capacity: GPU hours or GPU count, as a range with its label; money only with a price snapshot
+Risks:          what can go wrong, and how it would be noticed
+Reverses when:  the value of a metric, price or load at which another option wins
+To be measured: missing evidence, and the part of the decision it blocks
+Feeds:          chapters
+Judgement:      what the learner concluded · what the assistant suggested
+```
+
+A simulated number can support the mechanism and the direction of a choice. It cannot support a latency, a GPU count or a saving.
 
 ## Metrics
 
