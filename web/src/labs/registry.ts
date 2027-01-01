@@ -6,4 +6,5 @@ export const LAB_PAGES: Record<string, LazyExoticComponent<ComponentType>> = {
     '02': lazy(() => import('./lab02/Lab02Page.tsx')),
     '03': lazy(() => import('./lab03/Lab03Page.tsx')),
     '04': lazy(() => import('./lab04/Lab04Page.tsx')),
+    '09': lazy(() => import('./lab09/Lab09Page.tsx')),
 };

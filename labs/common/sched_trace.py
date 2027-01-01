@@ -5,11 +5,14 @@ request whose computed tokens have caught up with its tokens. That is all update
 needs, so admission, chunking, preemption, prefix-cache hits and block bookkeeping are vLLM's own.
 """
 
+import os
+from collections.abc import Callable
 from dataclasses import dataclass
 
 from vlab import setup
 
 setup()
+os.environ.setdefault("VLLM_ALLOW_LONG_MAX_MODEL_LEN", "1")  # no model runs, so prompts may be longer than the config allows
 
 from tests.v1.core.utils import EOS_TOKEN_ID, create_scheduler  # noqa: E402
 from vllm.sampling_params import SamplingParams  # noqa: E402
@@ -42,6 +45,7 @@ class Spec:
     arrive: int = 0  # the step before which the request reaches the scheduler
     outputs: list[int] | None = None  # tokens the fake model samples, in order (default 1000, 1001, ...)
     label: str = ""
+    salt: str | None = None  # cache_salt: requests with different salts never share blocks
 
 
 def _pool_snapshot(pool) -> dict:
@@ -66,7 +70,10 @@ def run(
     prefix_caching: bool = True,
     long_prefill: int = 0,
     max_steps: int = 300,
+    hasher: Callable[[Request], list] | None = None,
+    before_step: Callable | None = None,
 ) -> dict:
+    """Replay `specs`. `hasher` replaces vLLM's block hasher and `before_step(step, sched)` may change the scheduler: both are for control runs."""
     max_len = max(len(s.prompt) + s.max_tokens for s in specs)
     sched = create_scheduler(
         model="facebook/opt-125m",
@@ -80,7 +87,7 @@ def run(
     )
     pool = sched.kv_cache_manager.block_pool
     evictions = _count_evictions(pool)
-    hasher = get_request_block_hasher(block_size, sha256)
+    hasher = hasher or get_request_block_hasher(block_size, sha256)
     by_id = {s.id: s for s in specs}
     summary = {
         s.id: {
@@ -109,9 +116,12 @@ def run(
             pooling_params=None,
             block_hasher=hasher,
             arrival_time=float(s.arrive),
+            cache_salt=s.salt,
         )
 
     for step in range(max_steps):
+        if before_step:
+            before_step(step, sched)
         arrivals = [s.id for s in specs if s.arrive == step]
         for rid in arrivals:
             sched.add_request(make(by_id[rid]))

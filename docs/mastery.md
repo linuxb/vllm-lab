@@ -570,7 +570,8 @@ written.
 
 - **Checkpoints**
   1. The safety argument rests on "every request registered this step runs the forward this step", so the KV is written before any later
-     step reads it. Whether two requests in the same step can hit each other is the hypothesis Lab 09 tests.
+     step reads it. Two requests in the same step do hit each other (Lab 09, `share`): each layer writes its KV before its attention
+     reads it. Partial-block hits are the exception, because their copy-on-write runs before the forward.
   2. Under PRIORITY, a request scheduled earlier in the step can be preempted later in the same step; it never runs forward, so its hashed
      blocks hold garbage. #73405 added `evict_uncomputed_blocks` to the undo for exactly this case.
   3. Draft tokens from speculative decoding may be rejected, so they are never registered (`min(..., request.num_tokens)`).

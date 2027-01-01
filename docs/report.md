@@ -91,14 +91,15 @@ A simulated number can support the mechanism and the direction of a choice. It c
 
 | Metric | Unit | Window | Where it comes from | Status |
 | --- | --- | --- | --- | --- |
-| Prefix hit | tokens | whole run | `metrics.hitTokens`, against `metrics.promptTokens` | ready (Labs 01, 03) |
+| Prefix hit | tokens | whole run | `metrics.hitTokens`, against `metrics.promptTokens` | ready (Labs 01, 03, 09) |
 | Recomputed | tokens | whole run | `metrics.recomputedTokens`: tokens a request had already computed, lost to preemption and computed again | ready |
 | Scheduled | tokens | whole run | `metrics.scheduledTokens` | ready |
 | Preemptions, evictions | count | whole run | `metrics.preemptions`; `metrics.evictions`: cached blocks handed out again, so their prefix is lost | ready |
 | Wait before first schedule | scheduler steps | per request | `metrics.waitSteps`, in the order of `requests` | ready; seconds need Lab 05 |
 | Peak blocks in use, shared | blocks | peak over steps | `metrics.peak.usedBlocks`, `sharedBlocks` (more than one request) | ready |
 | Unused slots in allocated blocks | tokens | peak over steps | `metrics.peak.tailSlots` | ready |
-| Reuse distance, hash chain, reference counts | blocks | per block | Lab 09; steps already record `ref`, `hashed` and `free` | to be measured |
+| Reuse distance | blocks | per revisit of a prefix | Lab 09 `cliff`: `reuseDistance` (mean), `withinPool` (share that fits into the pool) | ready |
+| Reference counts, free queue | count, blocks | per step | `steps[].pool` and `after`: `ref`, `hashed`, `free` (Labs 03, 09) | ready |
 | Rejects, wait limit, FCFS vs priority | count, steps | whole run | Lab 07; the shared trace runs FCFS only | to be measured |
 | Forward time | µs | one model forward | Lab 04 `measured` | ready |
 | Prefill speed | tokens/s | one model forward | prompt tokens ÷ forward time | ready (an upper bound on a server's) |
@@ -118,7 +119,7 @@ The baseline is the run you compare against. Change one thing at a time and keep
 | 02 | KV bytes per token, blocks per memory budget | 05, 10 | formulas 2, 6 | same model, other dtype or KV heads | `./lab 02` | computed |
 | 03 | hits, recompute, preemptions, evictions, waits | 05, 06 | figure 3 | same requests, larger pool | `./lab 03` | simulated |
 | 04 | prefill speed, step time by batch size | 05, 07, 10, 16 | formulas 3, 5, 7 | same model, other step shape | `./lab 04 --source NAME` | measured |
-| 09 | hits, evictions, shared blocks, unused slots, recompute | 02, 05, 06, 09, 10, 11, 16, 17 | formulas 3, 5; table 8 | prefix caching off; same requests | `./lab 09 --source NAME` | planned, simulated |
+| 09 | hits, evictions, shared blocks, unused slots, recompute | 02, 05, 06, 09, 10, 11, 16, 17 | formulas 3, 5; table 8 | prefix caching off; same requests | `./lab 09 --source NAME` | simulated |
 | 07 | queue, preemptions, recompute, admission, wait limit | 02, 03, 06, 09, 11, 13, 16, 17 | figure 3; formula 4; table 8 | FCFS, same arrivals | `./lab 07 --source NAME` | planned, simulated |
 | 05 | TTFT, TPOT, concurrency, turning point, throughput | 03, 05, 07, 09–11, 16, 17 | table 3; formulas 1, 5, 7, 9, 11 | default scheduler limits, same lengths and arrival rate | `./lab 05 --source NAME` | planned, measured |
 | 06 | CPU hot spots, schedule time, CPU/GPU overlap | 04, 07, 11, 14, 16, 17 | figure 2; tables 3, 8 | synchronous scheduling, same load | `./lab 06 --source NAME` | planned, measured |
@@ -150,7 +151,7 @@ setup with the baseline instead of adding them up.
 | Missing | What it blocks |
 | --- | --- |
 | Seconds for queueing, TTFT, TPOT, P99, goodput | service levels, capacity (formula 9) and cost per good task |
-| Probes for Labs 09, 07, 05, 06 and 10A | their rows above; Lab 03 covers the block and preemption mechanics only |
+| Probes for Labs 07, 05, 06 and 10A | their rows above; Labs 03 and 09 cover the block, preemption and prefix cache mechanics only |
 | Multi-GPU and multi-node runs | scaling factors, network bandwidth, node failure; report ranges only |
 | Fault injection | recovery time; write "not rehearsed" next to any recovery design |
 | Image and vision-language workloads | images/s, pairs/s and matching quality; text throughput is no substitute |

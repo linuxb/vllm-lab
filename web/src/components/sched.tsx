@@ -364,8 +364,8 @@ export function BlockPool({ trace, stepIndex, which = 'pool' }: { trace: Trace; 
 }
 
 /** The free block queue as a strip: the front is handed out (and its cached hash evicted) first. */
-export function FreeQueue({ trace, stepIndex }: { trace: Trace; stepIndex: number }) {
-    const snap = trace.steps[stepIndex].pool;
+export function FreeQueue({ trace, stepIndex, which = 'pool' }: { trace: Trace; stepIndex: number; which?: 'pool' | 'after' }) {
+    const snap = trace.steps[stepIndex][which];
     const owners = lastOwners(trace, stepIndex);
     return (
         <div className="freeq">

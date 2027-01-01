@@ -15,7 +15,7 @@ the vLLM source one folder up (Scheduler, KVCacheManager, tokenizer, config) wit
 ./lab env                    # check the vLLM checkout, .venv, HF cache, node/npm
 ./lab list                   # list the labs
 ./lab source new mac --runner local --about "M2 Max"   # create a data source (the first one becomes the reference)
-for n in 01 02 03 04; do ./lab $n --source mac; done   # measure: run each lab here and save it into mac
+for n in 01 02 03 04 09; do ./lab $n --source mac; done   # measure: run each lab here and save it into mac
 ./lab serve                  # read: interactive pages on http://127.0.0.1:8766/, showing the reference source
 ./lab serve --source mac     # read a named source (reload a page after a run)
 ./lab source                 # list the data sources
@@ -62,7 +62,7 @@ Reading and measuring are separate commands, and both take `--source`. `./lab NN
 `./lab serve --source NAME` only reads NAME: the pages never run a probe, and a name that does not exist stops the server with the list of
 sources. The server rereads the files on every request, so after a run, reload the page (or press **Reload data** on it).
 AWS runs record the source commit they ran; the instance ID and region stay out of the source (the full download is kept in `build/aws/`).
-Labs 01–03 only drive CPU code, so their data is the same on any machine; Lab 04 needs a GPU source for its timings.
+Labs 01–03 and 09 only drive CPU code, so their data is the same on any machine; Lab 04 needs a GPU source for its timings.
 
 | Symptom | Fix |
 | --- | --- |
@@ -90,12 +90,12 @@ Every track except Track 2 runs on this Mac.
 | Baseline | 02 | The HBM ledger: how weights, activations and the KV cache share GPU memory; bandwidth caps decode | Mac | ✅ |
 | Baseline | 03 | One scheduler step: step-by-step replay of the real Scheduler (continuous batching, chunked prefill, preemption, prefix reuse) | Mac | ✅ |
 | Baseline | 04 | Roofline: why batching pays (prefill is limited by compute, decode by bandwidth); real forward steps timed on an A10G | Mac + GPU | ✅ |
-| 1 | 09 | Prefix caching: block hash chains, touch / free / evict, copy-on-write for partial hits. **Cluster Ext A** (optional): 3–4 weight-free `KVCacheManager` / `Scheduler` instances behind a small Python router; round robin vs least loaded vs prefix-aware sticky routing on agent traffic, global hit rate vs hotspot skew (the problem AIBrix, vLLM Production Stack and SGLang Router solve) | Mac | planned |
+| 1 | 09 | Prefix caching: block hash chains, sharing, touch / free / evict, the hit-rate cliff. **Cluster Ext A** (optional): 3–4 weight-free `KVCacheManager` / `Scheduler` instances behind a small Python router; round robin vs least loaded vs prefix-aware sticky routing on agent traffic, global hit rate vs hotspot skew (the problem AIBrix, vLLM Production Stack and SGLang Router solve) | Mac | ✅ (Cluster Ext A planned) |
 | 1 | 07 | Preemption, priority and admission: FCFS vs priority, the watermark, retries when the KV pool is full ([#64460](https://github.com/vllm-project/vllm/issues/64460)), recompute vs swap, preemption storms; and how a storm on one engine maps up to early rejection and backpressure in a cluster scheduler (for example Mooncake's Conductor) | Mac | planned |
 | 2 | 05 | The TTFT vs TPOT tug of war: max_num_batched_tokens, the long prefill threshold, the prefill cadence; measured turning points show how compute-bound prefill and bandwidth-bound decode hurt each other's goodput when they share a GPU (the question DistServe asks), which leads to prefill/decode disaggregation | Mac + A10G | planned |
 | 2 | 06 | Async scheduling: how the CPU scheduling loop overlaps GPU compute, and what the scheduler's hot path costs on the CPU (`py-spy`, `cProfile`); CUDA graph capture only as far as it affects that overlap | Mac + A10G | planned |
 | 3 | 10A | KV connectors and the prefill/decode split (core): the `KVConnectorBase_V1` interface, multi-tier KV offload (CPU DRAM / NVMe), the async transfer state machine between prefill and decode. **Cluster Ext B** (optional): mock prefill and decode nodes as two processes (or coroutines) on the Mac, with injected network delay, timeouts and aborts, to reproduce leaked block references, orphan block cleanup and backpressure limits behind a transfer layer like NIXL, Mooncake Store or LMCache | Mac (+ GPU optional) | planned |
-| 3 | 10B | Hybrid-model KV (optional, does not block 10A): SSM / Mamba layers next to attention, and the KV cache group abstraction (`KVCacheGroupSpec`) | Mac | planned |
+| 3 | 10B | Hybrid-model KV (optional, does not block 10A): SSM / Mamba layers next to attention, and the KV cache group abstraction (`KVCacheGroupSpec`), copy-on-write for partial hits | Mac | planned |
 | 3 | 08 | Speculative decoding meets the scheduler: spec tokens, lookahead slots, rolling back KV; an extra if there is time left | Mac | planned |
 | Alongside | 11 | Contribution map: after each of 09, 07 and 10A, scan the last 30 days of issues and reproduce candidates with `VLLM_SRC=... ./lab NN --source pr-xxx` as evidence for a PR (draft: [docs/contributing.md](docs/contributing.md)) | — | draft |
 

@@ -91,7 +91,7 @@ export const PARTS: Part[] = [
             {
                 id: '09',
                 title: 'Prefix caching: hash chains and eviction',
-                blurb: 'How block hashes chain together, the order of touch / free / evict, and copy-on-write for partial blocks.',
+                blurb: 'How block hashes chain together, how requests share blocks, the order of touch / free / evict, and the hit-rate cliff.',
                 where: 'mac',
             },
             {
