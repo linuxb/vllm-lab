@@ -43,20 +43,41 @@ Every question has three parts:
 
 ## Interview protocol
 
-Every round is an interrogation, not a quiz. The assistant runs it the same way in every session:
+Every round is one Socratic conversation, for the questions and for the architecture decision alike. The learner does the reasoning; the assistant
+asks, tests and, when needed, hints. It runs the same way in every session:
 
-1. **One question at a time, no material.** The learner answers from memory and from the Lab's own run, not by reading the cards,
-   the source or this file. The checkpoints and follow-ups stay hidden until the question is closed.
-2. **Answer first, then dig.** The assistant never hints. Each reply gets at least one probe: why, what if this were removed, which
-   number shows it, when does it stop being true. Vague words ("it is more efficient", "it avoids conflicts") must be replaced by the
-   concrete cause.
-3. **Attack the answer.** The assistant brings a counterexample, an edge case or a concurrent interleaving (abort mid-step, preemption in
-   the same step, one step of async lag, a full pool), including the written follow-up. A correct answer survives it unchanged or names
-   the boundary where it breaks.
-4. **Close against the checkpoints.** A question passes only when every checkpoint was reached by the learner's own reasoning. A
-   checkpoint the assistant had to supply does not count: it is explained after the question closes, and the question stays open.
-5. **Report the result.** Each round ends with the IDs of passed and open questions, and why the open ones failed. Open questions come
-   first in the next round; a Lab is mastered when it has no open questions and has passed a cumulative round.
+1. **One question at a time.** The assistant asks a single question and waits. The learner answers from memory and from the Lab's own run, not by
+   reading the cards, the source or this file. The checkpoints and follow-ups stay hidden until the question is closed.
+2. **The learner's hypothesis comes first.** They say what they think happens and what it predicts, before the assistant judges or adds anything.
+   The assistant then follows that hypothesis down to the basic constraints: why, what if this were removed, which number shows it, when does it
+   stop being true. Vague words ("it is more efficient", "it avoids conflicts") must be replaced by the concrete cause.
+3. **Test it.** The assistant brings a counterexample, an edge case, a concurrent interleaving (abort mid-step, preemption in the same step, one
+   step of async lag, a full pool) or an observation the Lab already recorded, and always the written follow-up. The learner predicts the outcome,
+   compares, then keeps or corrects the hypothesis. Changing one's mind here is part of the work and costs nothing.
+4. **Hint in small steps when stuck.** First ask for the smallest missing premise, then offer a simpler case or a recorded observation, then a
+   counterexample that separates two explanations. Give one step, then wait. Never give the answer before the learner has tried. Only when every
+   step has failed does the assistant explain the point.
+5. **Close with the learner's own explanation.** The learner rebuilds the whole argument: the mechanism, its cause and its boundary. The question
+   passes when that argument covers every checkpoint and holds for the follow-up. Hints and corrected mistakes do not count against it; repeating
+   the assistant's explanation does not count for it. Otherwise the question stays open. An error about correctness (wrong KV, a leak, a lost
+   update) is always corrected before moving on.
+6. **Report the result.** Each round ends with the IDs of passed and open questions, and why the open ones failed, then the feedback below. Open
+   questions come first in the next round; a Lab is mastered when it has no open questions and has passed a cumulative round.
+
+Dig where the Lab's evidence leads: a failure boundary, a performance diagnosis, or a check against the system above or around vLLM. This happens
+inside the existing questions; it adds no question, experiment or round. Keep to the length of the round and leave room for the decision: a
+question that would run over stays open.
+
+**Feedback.** The weights show where to practise next. They are not a pass mark and do not replace the separate judgement of the questions and
+the decision. An order of magnitude is enough; long mental arithmetic is never asked.
+
+| Dimension | Weight | What to look at |
+| --- | --- | --- |
+| Intuition and framing | 30% | names the real problem and makes a prediction that can be tested |
+| Mechanism and correctness | 25% | cause and effect, invariants, failure boundary |
+| Checking with AI | 20% | asks for evidence, finds the weak spot in an AI answer, separates measured from simulated |
+| Transfer and trade-offs | 15% | carries the mechanism to another load or layer and says what it costs there |
+| Magnitude and economics | 10% | the right order of magnitude, unit and cost driver |
 
 "Review Lab NN" (「验收 Lab NN」) starts the full interview at its first question, or continues one that was interrupted.
 The learner does not have to mention the decision or prepare a draft. Before asking, the assistant reads the Lab's questions, its latest run
@@ -67,19 +88,26 @@ and its README.
 In the full interview of a core Lab, the transfer question from outside the bank is the decision below, set in a concrete synthetic
 workload with a quality bar, a latency target and a cost limit. It replaces that question; it adds no question and no review round.
 
-| Lab | Decision | Evidence from the Lab |
-| --- | --- | --- |
-| 09 | Routing affinity: when is the replica that holds the prefix worth its queue, and when is the least busy one better? | hits, evictions, shared blocks, recomputed tokens |
-| 07 | Mixed load: which work may share GPUs with interactive requests, and when to wait, preempt, reject or fall back to an API? | queue, preemptions, recomputed tokens, rejects, wait limit |
-| 05 | Capacity: how many GPUs does a given load need within its latency target? | TTFT, TPOT, turning point, goodput |
-| 06 | Tune or buy: is a better scheduler setting enough, or is another GPU needed? | schedule time, GPU gaps, goodput |
-| 10A | Move or recompute: when does offloading or transferring KV beat computing it again? | bytes moved, effective bandwidth, restore time, recompute time |
+| Lab | Decision | Evidence from the Lab | Change only | Failure to reason through | Chapters |
+| --- | --- | --- | --- | --- | --- |
+| 09 | Routing affinity: when is the replica that holds the prefix worth its queue, and when is the least busy one better? | hits, evictions, shared blocks, recomputed tokens | prefix concentration: share of requests on the hottest prefix | the replica with the hot prefix restarts | 05, 09, 17 |
+| 07 | Mixed load: which work may share GPUs with interactive requests, and when to wait, preempt, reject or fall back to an API? | queue, preemptions, recomputed tokens, rejects, wait limit | arrival rate | rejected requests come back as retries | 06, 11, 16 |
+| 05 | Capacity: how many GPUs does a given load need within its latency target? | TTFT, TPOT, turning point, goodput | latency target | one GPU is lost at peak | 07, 16, 17 |
+| 06 | Tune or buy: is a better scheduler setting enough, or is another GPU needed? | schedule time, GPU gaps, goodput | scheduling time per step | a stop or an abort arrives one step late | 07, 16, 17 |
+| 10A | Move or recompute: when does offloading or transferring KV beat computing it again? | bytes moved, effective bandwidth, restore time, recompute time | effective bandwidth | the request is aborted while its KV is in flight | 10, 13, 17 |
 
-1. **The learner decides first.** They compare the options, name the evidence and the cost, and say what would reverse the choice. The
-   assistant attacks it as in the interview: a cheaper option, a different load, a number that is only simulated.
+Chapters are those of the inference platform design. Every decision also feeds 18 (where the ranking of two options flips), 19 (when to move to the
+next stage or step back), 20 (the recommendation), appendix E (the numbers to recompute) and appendix F (the failure).
+
+1. **The learner decides first.** They compare the options, name the evidence and the cost, and commit to a first choice. Only then does the
+   assistant add missing evidence and one counterexample, with the same protocol: a cheaper option, a different load, a number that is only
+   simulated. The assistant changes the one variable of the table and keeps everything else fixed; the learner says at which value, or in which
+   range still to be measured, the choice fails, what the risk is and how to back out. They walk through the failure from the same data: what must
+   stay true, what can be recomputed, what must not be lost. Then they make the final choice alone.
 2. **The assistant writes the record.** In the same conversation, right after the list of passed and open questions, it shows the full
    decision record marked **draft**, in the form [report.md](report.md#decision-record) defines. It does so even when questions stay open, the
-   interview stops early or evidence is missing: the gaps are marked *to be measured*, never filled with a guess.
+   interview stops early or evidence is missing: the gaps are marked *to be measured*, never filled with a guess. The first choice, what the
+   assistant added and the final choice stay apart.
 3. **The learner approves it.** Until then the record stays in the conversation. Once approved, it goes into the Lab's README as its one
    `Architecture decision` section, replacing the earlier version and any text that repeats it. The draft uses the language of the
    conversation; the README keeps simple English, with the same content.

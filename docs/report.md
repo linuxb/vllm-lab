@@ -76,14 +76,46 @@ Options:        baseline (what happens if nothing changes) · best alternative �
 Evidence:       <run id> · metric and value · label (one line each)
 Recommendation: the choice and why it beats the best alternative
 Cost, capacity: GPU hours or GPU count, as a range with its label; money only with a price snapshot
-Risks:          what can go wrong, and how it would be noticed
-Reverses when:  the value of a metric, price or load at which another option wins
+Fixed:          what stays the same in the comparison
+Changed:        the one variable and its unit · baseline value → changed value
+Reverses when:  the threshold, or the range still to be measured · which option wins at each end · no crossing: the range covered
+Failure:        where it breaks · what must stay true · what can be recomputed, what must not be lost · expected / observed (or: reasoned, not run)
+Risks, exit:    what can go wrong, how it would be noticed · what to go back to, and what to check before recovering
 To be measured: missing evidence, and the part of the decision it blocks
-Feeds:          chapters
-Judgement:      what the learner concluded · what the assistant suggested
+Feeds:          chapters, appendix E (numbers), appendix F (failure)
+First choice:   what the learner decided before any help
+Assistant:      the evidence and the counterexample it added
+Final choice:   what the learner decided in the end, and why it changed or held
 ```
 
 A simulated number can support the mechanism and the direction of a choice. It cannot support a latency, a GPU count or a saving.
+
+### Example
+
+Every number, price and judgement here is made up, to show the form. It is not one of the five Lab decisions.
+
+```markdown
+## Architecture decision
+Decision:       self-host the nightly check of image-text pairs, as long as the API costs more than about $0.000133 per pair
+Goal, limits:   500,000 pairs a day, done by morning, same matching quality as the API
+Options:        baseline: pay-per-use API · best alternative: self-hosted GPUs, 5% of pairs falling back to the API
+Evidence:       no run · 4 pairs/s per GPU · assumption
+Recommendation: self-host: about $2,040 a month against $3,000
+Cost, capacity: saves about $960 a month; the $6,000 migration pays back in about 6.3 months · extrapolated from made-up prices
+Fixed:          15 million pairs a month; $1,000 fixed cost a month; $0.854 per GPU hour, paid only while busy; 4 pairs/s; 5% fallback
+Changed:        API price, $ per pair · 0.0002 → 0.0001; the fallback price moves with it
+Reverses when:  below $0.000133 per pair (34% cheaper) the API wins; above it self-hosting wins
+Failure:        a GPU dies at night · every pair is checked once by morning · results can be recomputed, the list of finished pairs must not be
+                lost · reasoned, not run
+Risks, exit:    the API gets cheaper, seen in the monthly price check · switch back to the API after comparing the list of finished pairs
+To be measured: pairs/s and matching quality; they block the GPU count and the saving
+Feeds:          16, 17, 18, appendix E, appendix F
+First choice:   self-host, because the monthly bill is lower
+Assistant:      at half the API price, self-hosting loses about $465 a month
+Final choice:   self-host, with the price threshold as the exit condition: the saving depends on a price we do not control
+```
+
+The threshold comes from setting both bills equal: 15,000,000 × 0.95 × price = 1,000 + 15,000,000 × 0.854 ÷ (4 × 3,600).
 
 ## Metrics
 
