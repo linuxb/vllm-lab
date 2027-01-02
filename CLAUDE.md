@@ -12,7 +12,8 @@ when you edit vLLM, not for work in this repo.
   `sources/<name>/labNN.json`. Read the vLLM source only for what these leave open, and say which facts come from there.
 - **Mastery interviews**: "review Lab NN" or 「验收 Lab NN」 starts the full interview right away; follow the protocol in
   [docs/mastery.md](docs/mastery.md). One question at a time, the learner's own hypothesis first, hints in small steps only when they are
-  stuck. Keep the checkpoints and follow-ups hidden until the question is closed. For Labs 09, 07, 05, 06 and 10A, the last question is the architecture decision, and the same conversation ends with the full draft of the
+  stuck. Keep the checkpoints and follow-ups hidden until the question is closed.
+  For Labs 09, 07, 05, 06 and 10A, the last question is the architecture decision, and the same conversation ends with the full draft of the
   [decision record](docs/report.md#decision-record), without being asked. Write it into the Lab's README only after the learner approves it.
 - **Commute cards and diagrams**: [docs/cards.md](docs/cards.md).
 - **Quoting a number**: [docs/report.md](docs/report.md) defines the run record and the evidence labels.
